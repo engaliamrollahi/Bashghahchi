@@ -1,0 +1,104 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Athlete profile, goals, body metrics, and gamification HUD state",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "gender": { "type": "string", "enum": ["MALE", "FEMALE", "OTHER"] },
+        "birthYear": { "type": "integer" },
+        "birthMonth": { "type": "integer" },
+        "birthDay": { "type": "integer" },
+        "heightCm": { "type": "integer" },
+        "weightKg": { "type": "number" },
+        "goal": { "type": "string", "enum": ["BULK", "CUT", "STRENGTH", "FITNESS"] },
+        "coins": { "type": "integer" },
+        "hearts": { "type": "integer" },
+        "coffeeEnergy": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "avatarId", "gender", "birthYear", "birthMonth", "birthDay", "heightCm", "weightKg", "goal", "coins", "hearts", "coffeeEnergy", "xp", "level", "streakDays", "createdAt", "updatedAt"]
+    },
+    "WorkoutPlan": {
+      "title": "WorkoutPlan",
+      "description": "Gym workout plan imported from PDF, AI generated, or custom",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["PDF", "AI", "CUSTOM", "PRESET"] },
+        "dayLabel": { "type": "string" },
+        "exercisesSummary": { "type": "string" },
+        "totalSets": { "type": "integer" },
+        "estimatedMinutes": { "type": "integer" },
+        "caloriesBurned": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "completedDateJalali": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "sourceType", "dayLabel", "exercisesSummary", "totalSets", "estimatedMinutes", "caloriesBurned", "completed", "createdAt", "updatedAt"]
+    },
+    "MealLog": {
+      "title": "MealLog",
+      "description": "Calorie and macronutrient meal entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "mealType": { "type": "string", "enum": ["BREAKFAST", "LUNCH", "DINNER", "SNACK"] },
+        "calories": { "type": "integer" },
+        "proteinGrams": { "type": "integer" },
+        "carbsGrams": { "type": "integer" },
+        "fatGrams": { "type": "integer" },
+        "dateKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "mealType", "calories", "proteinGrams", "carbsGrams", "fatGrams", "dateKey", "createdAt", "updatedAt"]
+    },
+    "AttendanceLog": {
+      "title": "AttendanceLog",
+      "description": "Gym attendance date, duration, steps, and smartwatch health sync record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "jalaliDate": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "caloriesBurned": { "type": "integer" },
+        "stepsCount": { "type": "integer" },
+        "syncedSource": { "type": "string", "enum": ["SENSOR", "GOOGLE_FIT", "MANUAL"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "jalaliDate", "durationMinutes", "caloriesBurned", "stepsCount", "syncedSource", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated athlete profile and HUD state"
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": { "$ref": "#/entities/WorkoutPlan" },
+      "description": "User workout routines from PDF import, AI, or custom builder"
+    },
+    "/users/{userId}/meals/{mealId}": {
+      "schema": { "$ref": "#/entities/MealLog" },
+      "description": "User daily nutrition and calorie entries"
+    },
+    "/users/{userId}/attendance/{dayId}": {
+      "schema": { "$ref": "#/entities/AttendanceLog" },
+      "description": "User gym check-in calendar and health sync metrics"
+    }
+  }
+}

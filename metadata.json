@@ -1,0 +1,6 @@
+{
+  "name": "باشگاه چی",
+  "description": "همراه هوشمند باشگاه، برنامه تمرین PDF، برنامه غذایی، کالری‌شمار، حرکات بدنسازی، تقویم باشگاه و همگام‌سازی سلامت",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
