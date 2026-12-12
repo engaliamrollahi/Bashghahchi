@@ -2,12 +2,15 @@ package com.example.data.catalog
 
 import com.example.data.model.AchievementItem
 import com.example.data.model.ExerciseItem
+import com.example.data.model.ExerciseMotionType
 import com.example.data.model.FoodPreset
 import com.example.data.model.HeroAvatar
 import com.example.data.model.MuscleGroup
 import com.example.data.model.MusicGenre
 import com.example.data.model.MusicTrackItem
+import com.example.data.model.SupplementPreset
 import com.example.data.model.WorkoutPlanDoc
+import java.net.URLEncoder
 
 object ExerciseCatalog {
 
@@ -206,11 +209,47 @@ object ExerciseCatalog {
         "vipfit" to "+۱۵۰ سکه + ۵ قلب + ۳۰۰ XP ویژه ورزشکاران حرفه‌ای!"
     )
 
+    val supplementPresets: List<SupplementPreset> = listOf(
+        SupplementPreset("sup_whey", "وی پروتئین ایزوله / کنسانتره", "Whey Protein", "۳۰ گرم (۱ اسکوپ)", "بلافاصله بعد تمرین", "Post-Workout", "ریکاوری سریع و سنتز پروتئین عضلات", "Fast muscle recovery & protein synthesis"),
+        SupplementPreset("sup_creatine", "کراتین مونوهیدرات", "Creatine Monohydrate", "۵ گرم روزانه", "بعد از تمرین با آب", "Daily Post-Workout", "افزایش قدرت انفجاری، استقامت و حجم سلولی", "Boosts strength, power & muscle fullness"),
+        SupplementPreset("sup_omega3", "امگا ۳ خالص (EPA/DHA)", "Omega-3 Fish Oil", "۲ کپسول (۲۰۰۰mg)", "همراه وعده ناهار", "With Lunch", "کاهش التهاب مفاصل و سلامت قلب", "Joint recovery & cardiovascular support"),
+        SupplementPreset("sup_multi", "مولتی‌ویتامین مینرال ورزشی", "Sports Multivitamin", "۱ قرص", "همراه صبحانه", "With Breakfast", "تأمین ریزمغذی‌ها و انرژی روزانه", "Daily micronutrients & immune boost"),
+        SupplementPreset("sup_pre", "پمپ و کافئین قبل تمرین", "Pre-Workout / Caffeine", "۱ اسکوپ یا ۲۰۰mg", "۲۰ دقیقه قبل تمرین", "20m Pre-Workout", "افزایش تمرکز، پمپاژ خون و انرژی", "Focus, blood flow & training intensity"),
+        SupplementPreset("sup_bcaa", "آمینواسید شاخه‌دار (BCAA / EAA)", "BCAA / EAA", "۷ تا ۱۰ گرم", "حین تمرین با آب خنک", "Intra-Workout", "جلوگیری از کاتابولیسم در تمرین‌های سنگین", "Prevents muscle breakdown during sets"),
+        SupplementPreset("sup_zma", "زینک + منیزیم + B6 (ZMA)", "ZMA Recovery", "۲ کپسول", "۳۰ دقیقه قبل خواب", "Before Sleep", "بهبود کیفیت خواب عمیق و ریکاوری عصبی", "Deeper sleep & overnight recovery"),
+        SupplementPreset("sup_carnitine", "ال-کارنیتین مایع / کپسول", "L-Carnitine", "۱۵۰۰mg", "۳۰ دقیقه قبل هوازی", "Pre-Cardio", "کمک به انتقال چربی و انرژی هوازی", "Supports fat transport & cardio endurance")
+    )
+
+    fun motionTypeForExercise(ex: ExerciseItem): ExerciseMotionType = when (ex.id) {
+        "ex_1" -> ExerciseMotionType.BENCH_PRESS
+        "ex_2" -> ExerciseMotionType.INCLINE_PRESS
+        "ex_3", "ex_5", "ex_19" -> ExerciseMotionType.FLY
+        "ex_4", "ex_25" -> ExerciseMotionType.PUSH_UP
+        "ex_6", "ex_10" -> ExerciseMotionType.PULL_DOWN
+        "ex_7", "ex_8", "ex_20" -> ExerciseMotionType.ROW
+        "ex_9" -> ExerciseMotionType.DEADLIFT
+        "ex_11" -> ExerciseMotionType.SQUAT
+        "ex_12", "ex_13", "ex_14", "ex_16" -> ExerciseMotionType.LEG_PRESS
+        "ex_15" -> ExerciseMotionType.LUNGE
+        "ex_17" -> ExerciseMotionType.SHOULDER_PRESS
+        "ex_18" -> ExerciseMotionType.LATERAL_RAISE
+        "ex_21", "ex_22" -> ExerciseMotionType.CURL
+        "ex_23", "ex_24" -> ExerciseMotionType.TRICEP_PUSHDOWN
+        "ex_26" -> ExerciseMotionType.PLANK
+        "ex_27", "ex_28" -> ExerciseMotionType.CRUNCH
+        else -> ExerciseMotionType.CARDIO
+    }
+
+    fun videoSearchUrl(ex: ExerciseItem): String {
+        val q = URLEncoder.encode("${ex.nameEn} proper form bodybuilding tutorial", "UTF-8")
+        return "https://www.youtube.com/results?search_query=$q"
+    }
+
     val sixteenKeyFeatures: List<Pair<String, String>> = listOf(
-        "۱. دریافت و تحلیل هوشمند PDF تمرین" to "بارگذاری فایل PDF برنامه باشگاه و تبدیل خودکار به چک‌لیست روزانه با جمینای.",
-        "۲. برنامه‌ریزی تمرین و تایمر استراحت" to "مدیریت ست‌ها، تکرارها و تایمر درخشان بین ست با افکت صوتی.",
-        "۳. برنامه غذایی و کالری‌شمار دقیق" to "ثبت صبحانه، ناهار، شام و میان‌وعده با محاسبه پروتئین، کربوهیدرات و چربی.",
-        "۴. بانک ۳۱+ حرکت بدنسازی" to "آموزش فرم صحیح حرکات به فارسی، انگلیسی و فینگلیش با فیلتر عضلات.",
+        "۱. اسکن هوشمند PDF و عکس برنامه با AI" to "وارد کردن فایل PDF یا عکس برنامه مربی و تبدیل خودکار به برنامه تمرینی ساخت‌یافته.",
+        "۲. فرم پیشرفته ثبت دستی حرکات" to "ساخت برنامه دلخواه با انتخاب نام حرکت، تعداد ست، تکرار، وزنه و استراحت هر حرکت.",
+        "۳. تفکیک کامل بخش ورزش، تغذیه و مکمل" to "مدیریت مستقل برنامه ورزشی، برنامه غذایی (کالری‌شمار) و برنامه مکمل با تصاویر واقعی.",
+        "۴. عکس و فیلم آموزشی حرکات بدنسازی" to "نمایش تصویر واقعی، انیمیشن گام‌به‌گام فرم صحیح و ویدیو آموزشی برای ۳۱+ حرکت.",
         "۵. تقویم شمسی حضور در باشگاه" to "ثبت سابقه روزهای باشگاه‌رفتن و محاسبه استریک متوالی.",
         "۶. همگام‌سازی گام‌شمار و ساعت هوشمند" to "شمارش زنده گام با سنسور گوشی و اتصال به گوگل فیت و Health Connect.",
         "۷. اطلاع‌رسانی و یادآور ناتیفیکشن" to "ارسال یادآور تمرین، نوشیدن آب و وعده غذایی با کانال اختصاصی.",
@@ -226,15 +265,15 @@ object ExerciseCatalog {
     )
 
     val changelogCategories: List<Pair<String, String>> = listOf(
-        "نسخه ۲.۲.۰ - حذف ورود اجباری و انتقال به پروفایل" to "باز شدن فوری برنامه بدون صفحه لاگین اجباری، پشتیبانی کامل آفلاین و قرارگیری دکمه ورود/خروج گوگل در تب پروفایل با انتقال خودکار داده‌ها.",
-        "نسخه ۲.۱.۰ - آپدیت کم‌حجم تفاضلی (Play Delta Patch)" to "ادغام Google Play In-App Updates (پچ تفاضلی Flexible/Immediate) با نمایش پیشرفت و کاهش ۶۸٪ حجم دریافتی.",
-        "نسخه ۲.۱.۰ - بهینه‌سازی R8 و Resource Shrinking" to "فعال‌سازی فشرده‌سازی R8 و حذف منابع بلااستفاده برای کمترین حجم AAB/APK و پچ‌های بعدی.",
-        "نسخه ۲.۱.۰ - اشتراک‌گذاری سریع APK کم‌حجم" to "ارسال امن فایل نصبی پایه (Quick Share) بدون مجوزهای اضافی همراه با نمایش آمار Split.",
-        "نسخه ۲.۰.۰ - تحلیل PDF با هوش مصنوعی" to "افزوده شدن اسکنر PDF برنامه باشگاه و تبدیل خودکار صفحات به برنامه تمرینی ساخت‌یافته.",
-        "نسخه ۲.۰.۰ - کالری‌شمار و تغذیه" to "بانک غذاهای ایرانی و ورزشی، محاسبه ماکروها و پیشنهاد برنامه غذایی با AI.",
-        "نسخه ۲.۰.۰ - تقویم شمسی حضور" to "تقویم کامل شمسی برای ثبت روزهای تمرین، سن ورزشکار و آمار ماهانه.",
-        "نسخه ۲.۰.۰ - همگام‌سازی سلامت و ساعت هوشمند" to "اتصال سنسور گام‌شمار سخت‌افزاری، پل گوگل فیت، Health Connect و خروجی CSV/JSON.",
-        "نسخه ۲.۰.۰ - استودیو سه‌بعدی ۵ مدله و HUD" to "طراحی کادرهای Quiz-Blue، سکه روزانه، قلب، قهوه انرژی و ۶ منظره آب‌وهوای زنده.",
-        "نسخه ۲.۰.۰ - استودیو فونت، صدا و AI دوگانه" to "پشتیبانی از Gemini 4 Hydrogen و ChatGPT، ۶ فونت فارسی/انگلیسی و موتور صوتی بدون لگ."
+        "نسخه ۶ - شماره‌گذاری طبیعی نسخه‌ها و به‌روزرسانی کامل تب‌ها" to "تغییر ساختار نسخه‌گذاری برنامه به اعداد طبیعی (نسخه ۶ به جای اعداد ممیزی) و به‌روزرسانی کامل محتوای درباره، تنظیمات، راهنما و README.",
+        "نسخه ۵ - اسکن عکس، رفع خطای توکن PDF و تفکیک ۳ بخش" to "رفع خطای توکن App Check و MAX_TOKENS در اسکن PDF، افزودن اسکن عکس برنامه، تفکیک کامل برنامه ورزشی / غذایی / مکمل با تصاویر واقعی، فرم پیشرفته ثبت حرکت و پخش فیلم و عکس تمرین‌ها.",
+        "نسخه ۴ - حذف ورود اجباری و انتقال به پروفایل" to "باز شدن فوری برنامه بدون صفحه لاگین اجباری، پشتیبانی کامل آفلاین و قرارگیری دکمه ورود/خروج گوگل در تب پروفایل با انتقال خودکار داده‌ها.",
+        "نسخه ۳ - آپدیت کم‌حجم تفاضلی (Play Delta Patch)" to "ادغام Google Play In-App Updates (پچ تفاضلی Flexible/Immediate) با نمایش پیشرفت و کاهش ۶۸٪ حجم دریافتی.",
+        "نسخه ۳ - بهینه‌سازی R8 و Resource Shrinking" to "فعال‌سازی فشرده‌سازی R8 و حذف منابع بلااستفاده برای کمترین حجم AAB/APK و پچ‌های بعدی.",
+        "نسخه ۳ - اشتراک‌گذاری سریع APK کم‌حجم" to "ارسال امن فایل نصبی پایه (Quick Share) بدون مجوزهای اضافی همراه با نمایش آمار Split.",
+        "نسخه ۲ - تحلیل PDF با هوش مصنوعی" to "افزوده شدن اسکنر PDF برنامه باشگاه و تبدیل خودکار صفحات به برنامه تمرینی ساخت‌یافته.",
+        "نسخه ۲ - کالری‌شمار و تغذیه" to "بانک غذاهای ایرانی و ورزشی، محاسبه ماکروها و پیشنهاد برنامه غذایی با AI.",
+        "نسخه ۲ - تقویم شمسی حضور" to "تقویم کامل شمسی برای ثبت روزهای تمرین، سن ورزشکار و آمار ماهانه.",
+        "نسخه ۱ - هسته هوشمند، همگام‌سازی سلامت و استودیو AI" to "گام‌شمار، گوگل فیت و Health Connect، پشتیبانی از Gemini و ChatGPT، ۶ فونت فارسی/انگلیسی و موتور صوتی بدون لگ."
     )
 }

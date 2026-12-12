@@ -208,7 +208,8 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "${if (isEn) "Ver" else "نسخه"}: v${BuildConfig.VERSION_NAME} (${if (settings.preferImmediateUpdate) "Immediate" else "Delta Flexible"})  •  " +
+                    text = "${if (isEn) "Version" else "نسخه"}: ${BuildConfig.VERSION_NAME}  •  " +
+                        "${if (isEn) "Scanner" else "اسکنر"}: PDF + Photo (8K Token Guard)  •  " +
                         "${if (isEn) "Account" else "حساب"}: ${if (vm.isSignedIn) (if (isEn) "Google Cloud" else "گوگل متصل") else (if (isEn) "Offline Mode" else "آفلاین بدون ورود")}  •  " +
                         "${if (isEn) "AI" else "موتور"}: ${if (settings.aiProvider == AiProvider.GEMINI) settings.geminiModelName else settings.openAiModelName}  •  " +
                         "${if (isEn) "Font" else "فونت"}: ${if (isEn) settings.fontOption.labelEn else settings.fontOption.labelFa}  •  " +
@@ -272,6 +273,16 @@ fun SettingsScreen(
                             Text(if (isEn) "Recheck" else "تست مجدد", color = GoldAccent, fontSize = 11.sp)
                         }
                     }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = if (isEn) {
+                            "PDF & Photo Vision Scanner (v${BuildConfig.VERSION_NAME}): Keyless Firebase AI Logic + App Check keep-rules active (up to 8192 output tokens)."
+                        } else {
+                            "اسکنر هوشمند PDF و عکس (نسخه ${BuildConfig.VERSION_NAME}): بدون نیاز به کلید API با Firebase AI Logic، حفاظت App Check در بیلد نهایی و سقف ۸۱۹۲ توکن."
+                        },
+                        color = EmeraldSuccess,
+                        fontSize = 11.sp
+                    )
 
                     Spacer(Modifier.height(8.dp))
                     Text(if (isEn) "AI Provider" else "انتخاب موتور هوش مصنوعی", color = GoldAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -841,11 +852,11 @@ fun SettingsScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = if (vm.isSignedIn) {
-                            if (isEn) "Cloud Account: Signed in (${vm.googleEmail ?: "Google"})"
-                            else "وضعیت حساب ابری: متصل به گوگل (${vm.googleEmail ?: "حساب شخصی"})"
+                            if (isEn) "Cloud Account: Signed in (${vm.googleEmail ?: "Google"}) • Backup includes Workouts, Meals & Supplements"
+                            else "وضعیت حساب ابری: متصل به گوگل (${vm.googleEmail ?: "حساب شخصی"}) • خروجی شامل تمرین، تغذیه و مکمل"
                         } else {
-                            if (isEn) "Account: Running Offline (Optional Google Sign-In is in Profile tab)"
-                            else "حالت آفلاین فعال: بدون نیاز به ورود! برای همگام‌سازی ابری وارد تب پروفایل شوید."
+                            if (isEn) "Account: Offline Mode • Export saves Workouts, Diet & Supplements cleanly"
+                            else "حالت آفلاین فعال: بدون نیاز به ورود! خروجی پشتیبان شامل تمرین، رژیم غذایی و مکمل‌هاست."
                         },
                         color = EmeraldSuccess,
                         fontSize = 11.sp

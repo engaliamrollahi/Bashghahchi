@@ -339,6 +339,56 @@ data class MusicTrackItem(
     val bpm: Int
 )
 
+enum class ExerciseMotionType {
+    BENCH_PRESS,
+    INCLINE_PRESS,
+    FLY,
+    PUSH_UP,
+    PULL_DOWN,
+    ROW,
+    DEADLIFT,
+    SQUAT,
+    LEG_PRESS,
+    LUNGE,
+    SHOULDER_PRESS,
+    LATERAL_RAISE,
+    CURL,
+    TRICEP_PUSHDOWN,
+    PLANK,
+    CRUNCH,
+    CARDIO
+}
+
+data class SupplementLogDoc(
+    val id: String = "",
+    val name: String = "",
+    val dosage: String = "",
+    val timingFa: String = "",
+    val timingEn: String = "",
+    val notes: String = "",
+    val takenDateKey: String = ""
+)
+
+data class SupplementPreset(
+    val id: String,
+    val nameFa: String,
+    val nameEn: String,
+    val dosage: String,
+    val timingFa: String,
+    val timingEn: String,
+    val benefitFa: String,
+    val benefitEn: String
+)
+
+data class ManualExerciseDraft(
+    val id: Long,
+    val name: String = "",
+    val sets: Int = 4,
+    val reps: String = "10",
+    val weightKg: String = "",
+    val restSec: Int = 90
+)
+
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
     data class Success<T>(val data: T) : UiState<T>

@@ -4,11 +4,11 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -34,9 +33,10 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.ImageSearch
+import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Share
@@ -56,13 +56,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -73,11 +73,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.catalog.ExerciseCatalog
 import com.example.data.model.AppLanguage
 import com.example.data.model.AttendanceLogDoc
 import com.example.data.model.MealLogDoc
+import com.example.data.model.SupplementLogDoc
 import com.example.data.model.UiState
 import com.example.data.model.WorkoutPlanDoc
 import com.example.data.preferences.AppSettingsState
@@ -85,6 +87,7 @@ import com.example.system.GymNotificationHelper
 import com.example.system.HealthAppTarget
 import com.example.ui.components.Beveled3DButton
 import com.example.ui.components.Beveled3DCard
+import com.example.ui.components.ManualWorkoutBuilderDialog
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.EnergyOrange
 import com.example.ui.theme.GoldAccent
@@ -98,8 +101,9 @@ import com.example.viewmodel.AiResponseState
 import com.example.viewmodel.GymViewModel
 
 private enum class HomeSubSection(val labelFa: String, val labelEn: String) {
-    WORKOUT("تمرین و PDF", "Workout & PDF"),
-    NUTRITION("تغذیه و کالری", "Meals & Calories"),
+    WORKOUT("برنامه ورزشی", "Workout"),
+    NUTRITION("برنامه غذایی", "Diet Plan"),
+    SUPPLEMENTS("برنامه مکمل", "Supplements"),
     CALENDAR_HEALTH("تقویم و ساعت", "Calendar & Health")
 }
 
@@ -110,6 +114,7 @@ fun HomeGymScreen(
     workoutsState: UiState<List<WorkoutPlanDoc>>,
     mealsState: UiState<List<MealLogDoc>>,
     attendanceState: UiState<List<AttendanceLogDoc>>,
+    supplements: List<SupplementLogDoc>,
     liveSteps: Int,
     healthApps: List<HealthAppTarget>,
     aiState: AiResponseState,
@@ -121,6 +126,9 @@ fun HomeGymScreen(
     var activeSection by remember { mutableStateOf(HomeSubSection.WORKOUT) }
     var showAddWorkout by remember { mutableStateOf(false) }
     var showAddMeal by remember { mutableStateOf(false) }
+    var showAddSupplement by remember { mutableStateOf(false) }
+    val scannedPages by vm.pdfPages.collectAsStateWithLifecycle()
+    val scannedSourceName by vm.pdfFileName.collectAsStateWithLifecycle()
 
     val pdfPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -128,11 +136,17 @@ fun HomeGymScreen(
         uri?.let { vm.importPdfFromUri(it) }
     }
 
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 4)
+    ) { uris ->
+        if (uris.isNotEmpty()) vm.importWorkoutImagesFromUris(uris)
+    }
+
     val notifPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            GymNotificationHelper.showNow(context, "ناتیفیکشن باشگاه چی فعال شد!", "یادآورهای تمرین و تغذیه به موقع ارسال می‌شوند.")
+            GymNotificationHelper.showNow(context, "ناتیفیکشن باشگاه چی فعال شد!", "یادآورهای تمرین، تغذیه و مکمل به موقع ارسال می‌شوند.")
         } else {
             vm.showToast("دسترسی ناتیفیکشن داده نشد.")
         }
@@ -149,7 +163,7 @@ fun HomeGymScreen(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Hero Banner + Quick Tone Welcome
+        // Hero Welcome Banner
         item {
             Beveled3DCard {
                 Row(
@@ -161,7 +175,7 @@ fun HomeGymScreen(
                         painter = painterResource(id = R.drawable.img_gym_hero),
                         contentDescription = "بنر باشگاه چی",
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(74.dp).clip(RoundedCornerShape(14.dp))
+                        modifier = Modifier.size(68.dp).clip(RoundedCornerShape(14.dp))
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         val greeting = when (settings.language) {
@@ -174,7 +188,7 @@ fun HomeGymScreen(
                         val todayJalali = JalaliCalendar.today()
                         Text(
                             text = if (isEn) "Today: ${todayJalali.formatSlash()} | Streak: ${settings.streakDays}d"
-                            else "امروز: ${todayJalali.formatSlash().replace('0', '۰').let { todayJalali.formatSlash() }} | استریک: ${settings.streakDays.toLocalizedString(settings.language)} روز",
+                            else "امروز: ${todayJalali.formatSlash()} | استریک: ${settings.streakDays.toLocalizedString(settings.language)} روز",
                             color = GoldAccent,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -187,7 +201,7 @@ fun HomeGymScreen(
                                 GymNotificationHelper.showNow(
                                     context,
                                     "یادآور باشگاه چی",
-                                    "وقت گرم کردن و شروع تمرین امروز رسیده! آب فراموش نشه."
+                                    "وقت گرم کردن و شروع تمرین امروز رسیده! آب و مکمل فراموش نشه."
                                 )
                             }
                         },
@@ -199,16 +213,23 @@ fun HomeGymScreen(
             }
         }
 
-        // 3 Sub-section Switcher Chips
+        // 4 Separated Section Switcher Chips: Workout / Diet / Supplements / Calendar & Health
         item {
-            Row(
+            LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                HomeSubSection.entries.forEach { sec ->
+                items(HomeSubSection.entries) { sec ->
+                    val secIcon = when (sec) {
+                        HomeSubSection.WORKOUT -> Icons.Default.FitnessCenter
+                        HomeSubSection.NUTRITION -> Icons.Default.Restaurant
+                        HomeSubSection.SUPPLEMENTS -> Icons.Default.Medication
+                        HomeSubSection.CALENDAR_HEALTH -> Icons.Default.CalendarMonth
+                    }
                     FilterChip(
                         selected = activeSection == sec,
                         onClick = { vm.playTap(); activeSection = sec },
+                        leadingIcon = { Icon(secIcon, contentDescription = null, modifier = Modifier.size(16.dp)) },
                         label = {
                             Text(
                                 if (isEn) sec.labelEn else sec.labelFa,
@@ -216,7 +237,7 @@ fun HomeGymScreen(
                                 maxLines = 1
                             )
                         },
-                        modifier = Modifier.weight(1f).testTag("home_section_${sec.name.lowercase()}")
+                        modifier = Modifier.testTag("home_section_${sec.name.lowercase()}")
                     )
                 }
             }
@@ -224,14 +245,24 @@ fun HomeGymScreen(
 
         when (activeSection) {
             HomeSubSection.WORKOUT -> {
-                // PDF Workout Importer Card
+                // Dedicated Realistic Workout Section Banner Card
+                item {
+                    SectionHeroPhotoCard(
+                        imageRes = R.drawable.img_section_workout,
+                        title = if (isEn) "Workout & Gym Training Plan" else "بخش برنامه ورزشی و تمرینات باشگاه",
+                        subtitle = if (isEn) "Scan PDF or workout photos, build structured sets manually, and track rest times."
+                        else "اسکن PDF یا عکس برنامه مربی، ساخت برنامه دستی با ست و تکرار و تایمر استراحت"
+                    )
+                }
+
+                // PDF & Photo Scanner Card
                 item {
                     Beveled3DCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = GoldAccent)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                if (isEn) "PDF Workout Scanner (Gemini AI)" else "دریافت و تحلیل PDF برنامه باشگاه",
+                                if (isEn) "PDF & Photo Program Scanner (Gemini AI)" else "اسکن هوشمند PDF و عکس برنامه باشگاه",
                                 color = Color.White,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
@@ -239,15 +270,15 @@ fun HomeGymScreen(
                         }
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            if (isEn) "Pick any gym workout PDF or generate a sample PDF; Gemini extracts days, sets & reps automatically."
-                            else "فایل PDF برنامه مربی را انتخاب کنید تا هوش مصنوعی جمینای تمام روزها، حرکات و ست‌ها را استخراج کند.",
-                            color = Color.White.copy(alpha = 0.85f),
+                            if (isEn) "Pick a workout PDF or gallery photo/screenshot; Gemini extracts days, sets & reps automatically."
+                            else "فایل PDF یا عکس برنامه تمرینی خود را انتخاب کنید تا هوش مصنوعی تمام روزها، حرکات و ست‌ها را استخراج کند.",
+                            color = Color.White.copy(alpha = 0.88f),
                             style = MaterialTheme.typography.bodySmall
                         )
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Beveled3DButton(
-                                text = if (isEn) "Pick PDF" else "انتخاب فایل PDF",
+                                text = if (isEn) "Scan PDF" else "اسکن فایل PDF",
                                 icon = Icons.Default.PictureAsPdf,
                                 modifier = Modifier.weight(1f),
                                 testTag = "pick_pdf_button",
@@ -257,15 +288,53 @@ fun HomeGymScreen(
                                 }
                             )
                             Beveled3DButton(
-                                text = if (isEn) "Sample PDF" else "تست PDF نمونه",
-                                icon = Icons.Default.AutoAwesome,
-                                containerColor = Color(0xFF00838F),
-                                lipColor = Color(0xFF004D56),
+                                text = if (isEn) "Scan Photo" else "اسکن عکس برنامه",
+                                icon = Icons.Default.ImageSearch,
+                                containerColor = SkyBluePrimary,
+                                lipColor = Color(0xFF01477A),
                                 modifier = Modifier.weight(1f),
-                                testTag = "sample_pdf_button",
-                                onClick = { vm.generateAndImportSamplePdf() }
+                                testTag = "pick_workout_photo_button",
+                                onClick = {
+                                    vm.playTap()
+                                    imagePickerLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                }
                             )
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Beveled3DButton(
+                            text = if (isEn) "Test Sample PDF" else "ساخت و تست PDF نمونه",
+                            icon = Icons.Default.AutoAwesome,
+                            containerColor = Color(0xFF00838F),
+                            lipColor = Color(0xFF004D56),
+                            testTag = "sample_pdf_button",
+                            onClick = { vm.generateAndImportSamplePdf() }
+                        )
+
+                        if (scannedPages.isNotEmpty()) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = if (isEn) "Scanned preview (${scannedSourceName ?: "File"}):" else "پیش‌نمایش صفحات اسکن‌شده (${scannedSourceName ?: "فایل"}):",
+                                color = GoldAccent,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(scannedPages.take(4)) { bmp ->
+                                    Image(
+                                        bitmap = bmp.asImageBitmap(),
+                                        contentDescription = "صفحه اسکن‌شده",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(width = 68.dp, height = 92.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(1.dp, GoldAccent.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                                    )
+                                }
+                            }
+                        }
+
                         when (aiState) {
                             is AiResponseState.Loading -> {
                                 Spacer(Modifier.height(10.dp))
@@ -326,14 +395,14 @@ fun HomeGymScreen(
                     }
                 }
 
-                // Workout Actions Header
+                // Structured Manual Entry + Starter Plans
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Beveled3DButton(
-                            text = if (isEn) "Add Workout" else "ثبت برنامه دستی",
+                            text = if (isEn) "Structured Manual" else "فرم دستی حرکات",
                             icon = Icons.Default.Add,
                             modifier = Modifier.weight(1f),
                             testTag = "add_workout_button",
@@ -351,7 +420,6 @@ fun HomeGymScreen(
                     }
                 }
 
-                // Workouts List
                 when (workoutsState) {
                     is UiState.Loading -> item {
                         Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
@@ -366,16 +434,14 @@ fun HomeGymScreen(
                             item {
                                 Beveled3DCard {
                                     Text(
-                                        "هنوز برنامه تمرینی ثبت نشده! یک PDF بارگذاری کنید یا دکمه «۳ برنامه آماده باشگاه» را بزنید.",
+                                        "هنوز برنامه تمرینی ثبت نشده! با «اسکن PDF/عکس» یا «فرم دستی حرکات» برنامه خود را بسازید.",
                                         color = Color.White
                                     )
                                 }
                             }
                         } else {
                             items(workoutsState.data, key = { it.id }) { workout ->
-                                Beveled3DCard(
-                                    onClick = { vm.toggleWorkoutDone(workout) }
-                                ) {
+                                Beveled3DCard(onClick = { vm.toggleWorkoutDone(workout) }) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -402,7 +468,7 @@ fun HomeGymScreen(
                                         }
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Text(workout.exercisesSummary, color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.bodySmall)
+                                    Text(workout.exercisesSummary, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -419,48 +485,49 @@ fun HomeGymScreen(
                 val totalCarbs = todayMeals.sumOf { it.carbsGrams }
                 val totalFat = todayMeals.sumOf { it.fatGrams }
 
+                // Dedicated Realistic Nutrition Photo Card
+                item {
+                    SectionHeroPhotoCard(
+                        imageRes = R.drawable.img_section_nutrition,
+                        title = if (isEn) "Diet & Calorie Tracker" else "بخش برنامه غذایی و رژیم ورزشی",
+                        subtitle = if (isEn) "Track daily calories, protein/carbs/fat macros, and generate Persian AI meal plans."
+                        else "محاسبه دقیق کالری، پروتئین، کربوهیدرات و پیشنهاد وعده‌های ورزشی با هوش مصنوعی"
+                    )
+                }
+
                 item {
                     Beveled3DCard {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_nutrition_bowl),
-                                contentDescription = "بشقاب تغذیه ورزشی",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(74.dp).clip(RoundedCornerShape(14.dp))
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("کالری‌شمار امروز", color = GoldAccent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text(
-                                    "${totalCals.toLocalizedString(settings.language)} / ${settings.dailyCalorieGoal.toLocalizedString(settings.language)} kcal",
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                LinearProgressIndicator(
-                                    progress = { (totalCals.toFloat() / settings.dailyCalorieGoal.coerceAtLeast(1)).coerceIn(0f, 1f) },
-                                    modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
-                                    color = EmeraldSuccess,
-                                    trackColor = Color.White.copy(alpha = 0.2f)
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    "پروتئین: ${totalProtein}g | کربوهیدرات: ${totalCarbs}g | چربی: ${totalFat}g",
-                                    color = Color(0xFF90CAF9),
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                        }
+                        Text(if (isEn) "Today's Calories & Macros" else "کالری‌شمار و ماکروهای امروز", color = GoldAccent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "${totalCals.toLocalizedString(settings.language)} / ${settings.dailyCalorieGoal.toLocalizedString(settings.language)} kcal",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { (totalCals.toFloat() / settings.dailyCalorieGoal.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                            color = EmeraldSuccess,
+                            trackColor = Color.White.copy(alpha = 0.2f)
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "پروتئین: ${totalProtein}g | کربوهیدرات: ${totalCarbs}g | چربی: ${totalFat}g",
+                            color = Color(0xFF90CAF9),
+                            style = MaterialTheme.typography.labelSmall
+                        )
                         Spacer(Modifier.height(10.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Beveled3DButton(
-                                text = "ثبت وعده دلخواه",
+                                text = if (isEn) "Log Meal" else "ثبت وعده دلخواه",
                                 icon = Icons.Default.Add,
                                 modifier = Modifier.weight(1f),
                                 testTag = "add_meal_button",
                                 onClick = { showAddMeal = true }
                             )
                             Beveled3DButton(
-                                text = "برنامه غذایی AI",
+                                text = if (isEn) "AI Diet Plan" else "برنامه غذایی AI",
                                 icon = Icons.Default.AutoAwesome,
                                 containerColor = Color(0xFF00838F),
                                 lipColor = Color(0xFF004D56),
@@ -473,15 +540,21 @@ fun HomeGymScreen(
                                 }
                             )
                         }
-                        if (aiState is AiResponseState.Success) {
+                        if (aiState is AiResponseState.Loading) {
+                            Spacer(Modifier.height(8.dp))
+                            CircularProgressIndicator(color = GoldAccent, modifier = Modifier.size(22.dp))
+                        } else if (aiState is AiResponseState.Success) {
                             Spacer(Modifier.height(8.dp))
                             Text(aiState.text, color = Color.White, style = MaterialTheme.typography.bodySmall)
+                        } else if (aiState is AiResponseState.Error) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(aiState.message, color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
 
                 item {
-                    Text("افزودن سریع غذاهای ورزشی و ایرانی:", color = GoldAccent, fontWeight = FontWeight.Bold)
+                    Text(if (isEn) "Quick Add Healthy Foods:" else "افزودن سریع غذاهای ورزشی و ایرانی:", color = GoldAccent, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(ExerciseCatalog.foodPresets, key = { it.id }) { food ->
@@ -522,6 +595,140 @@ fun HomeGymScreen(
                 }
             }
 
+            HomeSubSection.SUPPLEMENTS -> {
+                val todayKey = JalaliCalendar.today().formatKey()
+                val takenCount = supplements.count { it.takenDateKey == todayKey }
+
+                // Dedicated Realistic Supplements Photo Card
+                item {
+                    SectionHeroPhotoCard(
+                        imageRes = R.drawable.img_section_supplements,
+                        title = if (isEn) "Supplements Schedule & Stack" else "بخش تخصصی برنامه مکمل ورزشی",
+                        subtitle = if (isEn) "Organize whey, creatine, vitamins & pre-workout timing with daily tracking."
+                        else "مدیریت زمان مصرف، دوز و چک‌لیست روزانه وی پروتئین، کراتین، امگا ۳ و پمپ"
+                    )
+                }
+
+                item {
+                    Beveled3DCard {
+                        Text(
+                            text = if (isEn) "Today's Supplement Progress: $takenCount / ${supplements.size}"
+                            else "وضعیت مصرف مکمل امروز: ${takenCount.toLocalizedString(settings.language)} از ${supplements.size.toLocalizedString(settings.language)}",
+                            color = GoldAccent,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Beveled3DButton(
+                                text = if (isEn) "Add Supplement" else "افزودن مکمل",
+                                icon = Icons.Default.Add,
+                                modifier = Modifier.weight(1f),
+                                testTag = "add_supplement_button",
+                                onClick = { showAddSupplement = true }
+                            )
+                            Beveled3DButton(
+                                text = if (isEn) "Starter Stack" else "پکیج مکمل پایه",
+                                icon = Icons.Default.Medication,
+                                containerColor = Color(0xFF2E7D32),
+                                lipColor = Color(0xFF1B4D1E),
+                                modifier = Modifier.weight(1f),
+                                testTag = "seed_supplements_button",
+                                onClick = { vm.seedStarterSupplements() }
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Beveled3DButton(
+                            text = if (isEn) "AI Supplement Stack Advice" else "پیشنهاد هوشمند برنامه مکمل با AI",
+                            icon = Icons.Default.AutoAwesome,
+                            containerColor = Color(0xFF00838F),
+                            lipColor = Color(0xFF004D56),
+                            testTag = "ai_supplement_plan_button",
+                            onClick = {
+                                vm.askAi(
+                                    "برای ورزشکار با وزن ${settings.weightKg.toInt()} کیلوگرم و هدف ${settings.goal.labelFa} یک برنامه مکمل اصولی شامل دوز و زمان مصرف دقیق (قبل تمرین، بعد تمرین، همراه غذا، قبل خواب) پیشنهاد بده."
+                                )
+                            }
+                        )
+                        if (aiState is AiResponseState.Loading) {
+                            Spacer(Modifier.height(8.dp))
+                            CircularProgressIndicator(color = GoldAccent, modifier = Modifier.size(22.dp))
+                        } else if (aiState is AiResponseState.Success) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(aiState.text, color = Color.White, style = MaterialTheme.typography.bodySmall)
+                        } else if (aiState is AiResponseState.Error) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(aiState.message, color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+
+                item {
+                    Text(if (isEn) "Quick Add Standard Supplements:" else "افزودن سریع مکمل‌های استاندارد:", color = GoldAccent, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(ExerciseCatalog.supplementPresets, key = { it.id }) { preset ->
+                            Beveled3DCard(
+                                modifier = Modifier.width(210.dp),
+                                onClick = {
+                                    vm.addSupplement(preset.nameFa, preset.dosage, preset.timingFa, preset.timingEn, preset.benefitFa)
+                                }
+                            ) {
+                                Text(preset.nameFa, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Spacer(Modifier.height(4.dp))
+                                Text("${preset.dosage} • ${preset.timingFa}", color = GoldAccent, style = MaterialTheme.typography.labelSmall)
+                                Spacer(Modifier.height(2.dp))
+                                Text(preset.benefitFa, color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp, maxLines = 2)
+                            }
+                        }
+                    }
+                }
+
+                if (supplements.isEmpty()) {
+                    item {
+                        Beveled3DCard {
+                            Text(
+                                "هنوز مکملی در برنامه شما ثبت نشده! دکمه «پکیج مکمل پایه» یا «افزودن مکمل» را بزنید.",
+                                color = Color.White
+                            )
+                        }
+                    }
+                } else {
+                    items(supplements, key = { it.id }) { sup ->
+                        val takenToday = sup.takenDateKey == todayKey
+                        Beveled3DCard(onClick = { vm.toggleSupplementTaken(sup.id) }) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                    Icon(
+                                        imageVector = if (takenToday) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                        contentDescription = "تیک مصرف مکمل",
+                                        tint = if (takenToday) EmeraldSuccess else GoldAccent
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Column {
+                                        Text(sup.name, color = Color.White, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            "${sup.dosage} • ${if (isEn) sup.timingEn else sup.timingFa}",
+                                            color = GoldAccent,
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                        if (sup.notes.isNotBlank()) {
+                                            Text(sup.notes, color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                                IconButton(onClick = { vm.deleteSupplement(sup.id) }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "حذف مکمل", tint = Color.White.copy(alpha = 0.7f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             HomeSubSection.CALENDAR_HEALTH -> {
                 val attendance = (attendanceState as? UiState.Success)?.data.orEmpty()
                 val checkedDates = attendance.map { it.dateKey }.toSet()
@@ -541,7 +748,6 @@ fun HomeGymScreen(
                             )
                         }
                         Spacer(Modifier.height(10.dp))
-                        // 7-column Jalali month grid
                         val rows = (1..daysCount).chunked(7)
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             rows.forEach { week ->
@@ -598,7 +804,6 @@ fun HomeGymScreen(
                     }
                 }
 
-                // Live Step Counter & Google Fit / Smartwatch Sync Card
                 item {
                     Beveled3DCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -679,7 +884,8 @@ fun HomeGymScreen(
     }
 
     if (showAddWorkout) {
-        AddWorkoutDialog(
+        ManualWorkoutBuilderDialog(
+            isEn = isEn,
             onConfirm = { title, day, ex, sets, mins, cals ->
                 vm.addCustomWorkout(title, day, ex, sets, mins, cals)
                 showAddWorkout = false
@@ -697,46 +903,58 @@ fun HomeGymScreen(
             onDismiss = { showAddMeal = false }
         )
     }
+
+    if (showAddSupplement) {
+        AddSupplementDialog(
+            isEn = isEn,
+            onConfirm = { name, dosage, timingFa, notes ->
+                vm.addSupplement(name, dosage, timingFa, timingFa, notes)
+                showAddSupplement = false
+            },
+            onDismiss = { showAddSupplement = false }
+        )
+    }
 }
 
 @Composable
-private fun AddWorkoutDialog(
-    onConfirm: (String, String, String, Int, Int, Int) -> Unit,
-    onDismiss: () -> Unit
+private fun SectionHeroPhotoCard(
+    imageRes: Int,
+    title: String,
+    subtitle: String
 ) {
-    var title by remember { mutableStateOf("") }
-    var day by remember { mutableStateOf("شنبه") }
-    var exercises by remember { mutableStateOf("") }
-    var setsText by remember { mutableStateOf("16") }
-    var minsText by remember { mutableStateOf("55") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0B2545),
-        title = { Text("افزودن برنامه تمرین", color = GoldAccent, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان برنامه") }, colors = colors)
-                OutlinedTextField(value = day, onValueChange = { day = it }, label = { Text("روز هفته") }, colors = colors)
-                OutlinedTextField(value = exercises, onValueChange = { exercises = it }, label = { Text("حرکات و ست‌ها") }, colors = colors)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = setsText, onValueChange = { setsText = it }, label = { Text("تعداد ست") }, modifier = Modifier.weight(1f), colors = colors)
-                    OutlinedTextField(value = minsText, onValueChange = { minsText = it }, label = { Text("دقیقه") }, modifier = Modifier.weight(1f), colors = colors)
-                }
+    Beveled3DCard {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(146.dp)
+                .clip(RoundedCornerShape(14.dp))
+        ) {
+            Image(
+                painter = painterResource(id = imageRes),
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color(0xCC06142B))
+                        )
+                    )
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(12.dp)
+            ) {
+                Text(title, color = GoldAccent, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(2.dp))
+                Text(subtitle, color = Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodySmall)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val sets = setsText.toIntOrNull() ?: 16
-                val mins = minsText.toIntOrNull() ?: 55
-                onConfirm(title, day, exercises, sets, mins, mins * 7)
-            }) { Text("ذخیره", color = EmeraldSuccess, fontWeight = FontWeight.Bold) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("لغو", color = Color.White) }
         }
-    )
+    }
 }
 
 @Composable
@@ -788,6 +1006,46 @@ private fun AddMealDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("لغو", color = Color.White) }
+        }
+    )
+}
+
+@Composable
+private fun AddSupplementDialog(
+    isEn: Boolean,
+    onConfirm: (String, String, String, String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var dosage by remember { mutableStateOf("۱ اسکوپ / ۵ گرم") }
+    var timing by remember { mutableStateOf("بعد از تمرین") }
+    var notes by remember { mutableStateOf("") }
+    val timings = listOf("صبح ناشتا", "۲۰ دقیقه قبل تمرین", "حین تمرین", "بعد از تمرین", "قبل خواب")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF0B2545),
+        title = { Text(if (isEn) "Add Supplement" else "افزودن مکمل به برنامه", color = GoldAccent, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("نام مکمل (مثلاً کراتین یا وی)") }, colors = colors)
+                OutlinedTextField(value = dosage, onValueChange = { dosage = it }, label = { Text("مقدار و دوز مصرف") }, colors = colors)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(timings) { t ->
+                        FilterChip(selected = timing == t, onClick = { timing = t }, label = { Text(t, fontSize = 10.sp) })
+                    }
+                }
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("توضیحات اختیاری") }, colors = colors)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(name, dosage, timing, notes) }) {
+                Text(if (isEn) "Save" else "ثبت مکمل", color = EmeraldSuccess, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(if (isEn) "Cancel" else "لغو", color = Color.White) }
         }
     )
 }

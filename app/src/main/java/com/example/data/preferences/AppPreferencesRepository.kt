@@ -22,6 +22,7 @@ import com.example.data.model.FitnessGoal
 import com.example.data.model.MealLogDoc
 import com.example.data.model.MusicGenre
 import com.example.data.model.SfxPack
+import com.example.data.model.SupplementLogDoc
 import com.example.data.model.ThemeModeOption
 import com.example.data.model.ThinkingDepth
 import com.example.data.model.TtsAccent
@@ -186,6 +187,7 @@ class AppPreferencesRepository(private val context: Context) {
         val LOCAL_WORKOUTS_JSON = stringPreferencesKey("local_workouts_json")
         val LOCAL_MEALS_JSON = stringPreferencesKey("local_meals_json")
         val LOCAL_ATTENDANCE_JSON = stringPreferencesKey("local_attendance_json")
+        val LOCAL_SUPPLEMENTS_JSON = stringPreferencesKey("local_supplements_json")
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(raw: String?, default: T): T =
@@ -430,6 +432,10 @@ class AppPreferencesRepository(private val context: Context) {
         parseAttendanceJson(prefs[Keys.LOCAL_ATTENDANCE_JSON].orEmpty())
     }
 
+    val localSupplementsFlow: Flow<List<SupplementLogDoc>> = context.gymDataStore.data.map { prefs ->
+        parseSupplementsJson(prefs[Keys.LOCAL_SUPPLEMENTS_JSON].orEmpty())
+    }
+
     suspend fun saveLocalWorkouts(items: List<WorkoutPlanDoc>) = update { prefs ->
         val arr = JSONArray()
         items.forEach { w ->
@@ -487,6 +493,24 @@ class AppPreferencesRepository(private val context: Context) {
             )
         }
         prefs[Keys.LOCAL_ATTENDANCE_JSON] = arr.toString()
+    }
+
+    suspend fun saveLocalSupplements(items: List<SupplementLogDoc>) = update { prefs ->
+        val arr = JSONArray()
+        items.forEach { s ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", s.id)
+                    put("name", s.name)
+                    put("dosage", s.dosage)
+                    put("timingFa", s.timingFa)
+                    put("timingEn", s.timingEn)
+                    put("notes", s.notes)
+                    put("takenDateKey", s.takenDateKey)
+                }
+            )
+        }
+        prefs[Keys.LOCAL_SUPPLEMENTS_JSON] = arr.toString()
     }
 
     suspend fun clearLocalGuestRecords() = update { prefs ->
@@ -552,6 +576,25 @@ class AppPreferencesRepository(private val context: Context) {
                     stepsCount = o.optInt("stepsCount", 0),
                     syncedSource = o.optString("syncedSource", "MANUAL"),
                     notes = if (o.has("notes")) o.optString("notes") else null
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun parseSupplementsJson(raw: String): List<SupplementLogDoc> {
+        if (raw.isBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { idx ->
+                val o = arr.getJSONObject(idx)
+                SupplementLogDoc(
+                    id = o.optString("id"),
+                    name = o.optString("name"),
+                    dosage = o.optString("dosage"),
+                    timingFa = o.optString("timingFa"),
+                    timingEn = o.optString("timingEn"),
+                    notes = o.optString("notes"),
+                    takenDateKey = o.optString("takenDateKey")
                 )
             }
         }.getOrDefault(emptyList())

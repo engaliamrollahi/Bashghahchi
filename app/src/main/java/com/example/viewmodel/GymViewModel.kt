@@ -20,6 +20,7 @@ import com.example.data.model.MainTab
 import com.example.data.model.MealLogDoc
 import com.example.data.model.MusicGenre
 import com.example.data.model.SfxPack
+import com.example.data.model.SupplementLogDoc
 import com.example.data.model.ThemeModeOption
 import com.example.data.model.ThinkingDepth
 import com.example.data.model.TtsAccent
@@ -127,6 +128,9 @@ class GymViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
 
+    val supplementsState: StateFlow<List<SupplementLogDoc>> = prefsRepo.localSupplementsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
     private val _selectedTab = MutableStateFlow(MainTab.HOME)
     val selectedTab: StateFlow<MainTab> = _selectedTab.asStateFlow()
 
@@ -151,7 +155,7 @@ class GymViewModel(
     private val _vpnStatus = MutableStateFlow<VpnConnectivityStatus?>(null)
     val vpnStatus: StateFlow<VpnConnectivityStatus?> = _vpnStatus.asStateFlow()
 
-    private val _latestGitHubTag = MutableStateFlow("v2.2.0")
+    private val _latestGitHubTag = MutableStateFlow("v6")
     val latestGitHubTag: StateFlow<String> = _latestGitHubTag.asStateFlow()
 
     private val _toastMessage = MutableStateFlow<String?>(null)
@@ -484,6 +488,42 @@ class GymViewModel(
         }
     }
 
+    fun importWorkoutImagesFromUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            _aiState.value = AiResponseState.Loading
+            val decoded = healthPdfManager.decodeImageBitmapsFromUris(uris, maxImages = 4)
+            decoded.onFailure { err ->
+                _aiState.value = AiResponseState.Error(err.localizedMessage ?: "خطا در خواندن تصویر برنامه")
+            }.onSuccess { bitmaps ->
+                _pdfFileName.value = "اسکن عکس (${bitmaps.size} تصویر)"
+                _pdfTotalPages.value = bitmaps.size
+                _pdfPages.value = bitmaps
+                val result = aiRepo.extractWorkoutsFromMedia(
+                    pages = bitmaps,
+                    sourceLabel = "برنامه عکس",
+                    sourceType = "AI",
+                    language = settings.value.language
+                )
+                result.onSuccess { workouts ->
+                    workouts.forEach { w -> saveWorkoutRecord(w) }
+                    grantRewards(addCoins = 30, addXp = 120)
+                    _aiState.value = AiResponseState.Success(
+                        "اسکن عکس با موفقیت انجام شد و ${workouts.size} روز تمرینی به برنامه شما اضافه گردید!"
+                    )
+                    GymNotificationHelper.showNow(
+                        appContext,
+                        "برنامه از عکس آماده شد!",
+                        "${workouts.size} روز تمرینی از تصویر برنامه استخراج و ذخیره شد."
+                    )
+                }.onFailure { err ->
+                    Log.e(TAG, "Image AI analysis failed", err)
+                    _aiState.value = AiResponseState.Error(err.localizedMessage ?: "خطا در تحلیل عکس برنامه")
+                }
+            }
+        }
+    }
+
     private suspend fun saveWorkoutRecord(workout: WorkoutPlanDoc): Result<Unit> {
         return if (currentUserId != null) {
             firestoreRepo.addWorkout(workout)
@@ -686,6 +726,78 @@ class GymViewModel(
         }
     }
 
+    // Supplements CRUD
+    fun addSupplement(name: String, dosage: String, timingFa: String, timingEn: String, notes: String = "") {
+        viewModelScope.launch {
+            val current = prefsRepo.localSupplementsFlow.first().toMutableList()
+            val doc = SupplementLogDoc(
+                id = "sup_${System.currentTimeMillis()}_${current.size}",
+                name = name.ifBlank { "مکمل ورزشی" },
+                dosage = dosage.ifBlank { "۱ سروینگ" },
+                timingFa = timingFa.ifBlank { "بعد تمرین" },
+                timingEn = timingEn.ifBlank { "Post-Workout" },
+                notes = notes,
+                takenDateKey = ""
+            )
+            current.add(0, doc)
+            prefsRepo.saveLocalSupplements(current)
+            grantRewards(addCoins = 5, addXp = 15)
+            _toastMessage.value = "مکمل «${doc.name}» به برنامه اضافه شد!"
+        }
+    }
+
+    fun toggleSupplementTaken(supId: String) {
+        viewModelScope.launch {
+            val todayKey = JalaliCalendar.today().formatKey()
+            var markedNow = false
+            val updated = prefsRepo.localSupplementsFlow.first().map { item ->
+                if (item.id == supId) {
+                    val already = item.takenDateKey == todayKey
+                    markedNow = !already
+                    item.copy(takenDateKey = if (already) "" else todayKey)
+                } else {
+                    item
+                }
+            }
+            prefsRepo.saveLocalSupplements(updated)
+            if (markedNow) {
+                grantRewards(addCoins = 5, addXp = 15)
+                _toastMessage.value = "مصرف مکمل امروز ثبت شد (+۵ سکه و +۱۵ XP)!"
+            }
+        }
+    }
+
+    fun deleteSupplement(supId: String) {
+        viewModelScope.launch {
+            val updated = prefsRepo.localSupplementsFlow.first().filterNot { it.id == supId }
+            prefsRepo.saveLocalSupplements(updated)
+        }
+    }
+
+    fun seedStarterSupplements() {
+        viewModelScope.launch {
+            val existing = prefsRepo.localSupplementsFlow.first()
+            val existingNames = existing.map { it.name }.toSet()
+            val toAdd = ExerciseCatalog.supplementPresets.take(4).filterNot { it.nameFa in existingNames }.mapIndexed { idx, p ->
+                SupplementLogDoc(
+                    id = "sup_seed_${System.currentTimeMillis()}_$idx",
+                    name = p.nameFa,
+                    dosage = p.dosage,
+                    timingFa = p.timingFa,
+                    timingEn = p.timingEn,
+                    notes = p.benefitFa
+                )
+            }
+            if (toAdd.isNotEmpty()) {
+                prefsRepo.saveLocalSupplements(toAdd + existing)
+                playCoinSfx()
+                _toastMessage.value = "پکیج مکمل پایه (وی، کراتین، امگا ۳ و مولتی‌ویتامین) اضافه شد!"
+            } else {
+                _toastMessage.value = "مکمل‌های پایه از قبل در لیست شما موجود است."
+            }
+        }
+    }
+
     // Rest timer
     fun startRestTimer(seconds: Int) {
         playTap()
@@ -882,13 +994,16 @@ class GymViewModel(
         val workouts = (workoutsState.value as? UiState.Success)?.data.orEmpty()
         val meals = (mealsState.value as? UiState.Success)?.data.orEmpty()
         val attendance = (attendanceState.value as? UiState.Success)?.data.orEmpty()
+        val supplements = supplementsState.value
         val report = buildString {
-            appendLine("=== BashgahChi Backup v2.2.0 ===")
+            appendLine("=== BashgahChi Backup v6 ===")
             appendLine("Athlete: ${s.displayName} | Level: ${s.level} | XP: ${s.xp} | Coins: ${s.coins}")
             appendLine("Workouts (${workouts.size}):")
             workouts.forEach { appendLine("- [${if (it.completed) "DONE" else "TODO"}] ${it.title} (${it.dayLabel})") }
             appendLine("Meals (${meals.size}):")
             meals.forEach { appendLine("- ${it.title}: ${it.calories} kcal (P:${it.proteinGrams}g)") }
+            appendLine("Supplements (${supplements.size}):")
+            supplements.forEach { appendLine("- ${it.name}: ${it.dosage} (${it.timingFa})") }
             appendLine("Gym Attendance (${attendance.size}):")
             attendance.forEach { appendLine("- ${it.jalaliDate}: ${it.durationMinutes}m | ${it.caloriesBurned} kcal | ${it.stepsCount} steps") }
         }

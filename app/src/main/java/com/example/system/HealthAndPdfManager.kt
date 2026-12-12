@@ -125,9 +125,9 @@ class HealthAndPdfManager(private val context: Context) {
             val bitmaps = mutableListOf<Bitmap>()
             for (i in 0 until pagesToRender) {
                 renderer.openPage(i).use { page ->
-                    val targetW = 1080
+                    val targetW = 896
                     val scale = targetW.toFloat() / page.width.coerceAtLeast(1)
-                    val targetH = (page.height * scale).toInt().coerceIn(400, 1920)
+                    val targetH = (page.height * scale).toInt().coerceIn(360, 1440)
                     val bmp = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
                     bmp.eraseColor(Color.WHITE)
                     page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -142,6 +142,55 @@ class HealthAndPdfManager(private val context: Context) {
             runCatching { pfd?.close() }
         }
     }
+
+    suspend fun decodeImageBitmapsFromUris(uris: List<Uri>, maxImages: Int = 5): Result<List<Bitmap>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val bitmaps = mutableListOf<Bitmap>()
+                uris.take(maxImages).forEach { uri ->
+                    val decoded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        val source = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
+                        android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                            val maxEdge = maxOf(info.size.width, info.size.height).coerceAtLeast(1)
+                            if (maxEdge > 1024) {
+                                val ratio = 1024f / maxEdge
+                                decoder.setTargetSize(
+                                    (info.size.width * ratio).toInt().coerceAtLeast(1),
+                                    (info.size.height * ratio).toInt().coerceAtLeast(1)
+                                )
+                            }
+                            decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                        }
+                    } else {
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            android.graphics.BitmapFactory.decodeStream(stream)
+                        }
+                    }
+                    if (decoded != null) {
+                        val maxSide = maxOf(decoded.width, decoded.height)
+                        val scaled = if (maxSide > 1024) {
+                            val ratio = 1024f / maxSide
+                            Bitmap.createScaledBitmap(
+                                decoded,
+                                (decoded.width * ratio).toInt().coerceAtLeast(1),
+                                (decoded.height * ratio).toInt().coerceAtLeast(1),
+                                true
+                            )
+                        } else {
+                            decoded
+                        }
+                        bitmaps.add(scaled)
+                    }
+                }
+                if (bitmaps.isEmpty()) {
+                    Result.failure(IllegalStateException("تصویر انتخاب‌شده قابل خواندن نیست."))
+                } else {
+                    Result.success(bitmaps)
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
 
     suspend fun generateSampleWorkoutPdf(): Result<Uri> = withContext(Dispatchers.IO) {
         try {

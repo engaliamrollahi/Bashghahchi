@@ -149,7 +149,7 @@ fun AboutScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "کدهای فعال نسخه ۲.۲.۰:\nnew  •  bashgah  •  gold100  •  coffee10  •  vipfit",
+                        "کدهای فعال نسخه ۶:\nnew  •  bashgah  •  gold100  •  coffee10  •  vipfit",
                         color = EmeraldSuccess,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -183,11 +183,12 @@ fun AboutScreen(
             title = { Text("سوالات متداول (FAQ)", color = GoldAccent, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "• آیا برای شروع باید وارد حساب گوگل شوم؟ خیر؛ از نسخه ۲.۲.۰ ورود اجباری حذف شده و بلافاصله در حالت آفلاین کار می‌کند. هر زمان بخواهید می‌توانید از تب «پروفایل» با گوگل وارد شوید تا سوابق به فضای ابری منتقل شوند.\n" +
-                        "• آپدیت تفاضلی (Delta Patch) چطور حجم را کم می‌کند؟ با ترکیب Play In-App Updates، R8 Shrink و AAB ABI/DPI Split فقط فایل‌های تغییریافته دریافت می‌شوند.\n" +
-                        "• چگونه برنامه PDF مربی را وارد کنم؟ در تب باشگاه دکمه «انتخاب PDF تمرین» را بزنید تا جمینای حرکات را استخراج کند.\n" +
-                        "• آیا نیاز به کلید برای جمینای دارم؟ خیر، جمینای بدون کلید از طریق Firebase AI Logic فعال است.\n" +
-                        "• همگام‌سازی ساعت هوشمند چطور کار می‌کند؟ سنسور گام‌شمار گوشی فعال است و برنامه‌های Google Fit و Health Connect مستقیماً قابل اتصال هستند.",
+                    "• چرا شماره نسخه برنامه به اعداد طبیعی تغییر کرد؟ از نسخه ۶ برای سادگی و خوانایی بیشتر، تمام نسخه‌های اپلیکیشن و تغییرات با اعداد طبیعی (نسخه ۶، ۷، ۸...) شماره‌گذاری می‌شوند.\n" +
+                        "• خطای توکن اسکن PDF چطور رفع شد؟ محدودیت خروجی به ۸۱۹۲ توکن افزایش یافت، صفحات به ابعاد بهینه کاهش مقیاس داده شدند و کلیدهای App Check در بیلد Release با قوانین keep محافظت شدند.\n" +
+                        "• چطور عکس برنامه بدنسازی را اسکن کنم؟ در بخش «برنامه ورزشی» تب خانه، دکمه «اسکن عکس برنامه» را بزنید تا بدون نیاز به مجوز حافظه از طریق Photo Picker حداکثر ۴ عکس انتخاب و با جمینای تحلیل شوند.\n" +
+                        "• فرق فرم دستی جدید چیست؟ در فرم ساخت برنامه دستی می‌توانید نام هر حرکت، تعداد ست، تکرار، وزنه (کیلوگرم)، استراحت (ثانیه) و چند ردیف حرکت را هم‌زمان تعریف کنید.\n" +
+                        "• عکس و فیلم حرکات کجاست؟ در تب «حرکات و تغذیه» روی هر حرکت (مثل بالاسینه دمبل) یا دکمه «عکس و فیلم حرکت» بزنید تا عکس واقعی حرکت و ویدیوی انیمیشنی با سرعت ۰.۵x/۱x و راهنمای صوتی باز شود.\n" +
+                        "• آیا برای شروع باید وارد حساب گوگل شوم؟ خیر؛ بدون ورود اجباری و به صورت آفلاین کار می‌کند و هر زمان خواستید از تب «پروفایل» با گوگل همگام‌سازی ابری کنید.",
                     color = Color.White,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -222,9 +223,9 @@ fun AboutScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = if (isEn) {
-                        "Native Kotlin + Jetpack Compose Gym Companion • Build #${BuildConfig.VERSION_CODE} • Latest GitHub Tag: $latestGitHubTag"
+                        "Native Kotlin + Jetpack Compose Gym Companion • Version ${BuildConfig.VERSION_NAME} • Latest GitHub Tag: $latestGitHubTag"
                     } else {
-                        "دستیار بومی بدنسازی و تغذیه • نسخه ${BuildConfig.VERSION_NAME} (کد ${BuildConfig.VERSION_CODE.toLocalizedString(settings.language)}) • آخرین تگ گیت‌هاب: $latestGitHubTag"
+                        "دستیار بومی بدنسازی و تغذیه • نسخه ${BuildConfig.VERSION_NAME.toIntOrNull()?.toLocalizedString(settings.language) ?: BuildConfig.VERSION_NAME} (عدد طبیعی) • آخرین تگ گیت‌هاب: $latestGitHubTag"
                     },
                     color = Color.White.copy(alpha = 0.9f),
                     style = MaterialTheme.typography.bodySmall
@@ -253,7 +254,7 @@ fun AboutScreen(
                         onClick = {
                             vm.healthPdfManager.shareTextOrExport(
                                 "باشگاه چی v${BuildConfig.VERSION_NAME}",
-                                "اپلیکیشن هوشمند بدنسازی باشگاه چی (اسکن PDF، کالری‌شمار، تقویم شمسی و مربی AI) - نسخه ${BuildConfig.VERSION_NAME}"
+                                "اپلیکیشن هوشمند بدنسازی باشگاه چی (اسکن PDF و عکس برنامه، کالری‌شمار و مکمل، عکس و فیلم حرکات و مربی AI) - نسخه ${BuildConfig.VERSION_NAME}"
                             )
                         }
                     )
@@ -499,7 +500,7 @@ fun AboutScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.History, contentDescription = null, tint = GoldAccent)
                         Spacer(Modifier.width(8.dp))
-                        Text("تغییرات ۱۰گانه نسخه ۲.۲.۰ و پیش‌بینی نسخه بعد", color = GoldAccent, fontWeight = FontWeight.Bold)
+                        Text("تغییرات ۱۰گانه تا نسخه ۶ و پیش‌بینی نسخه بعد", color = GoldAccent, fontWeight = FontWeight.Bold)
                     }
                     Icon(if (expandChangelog) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = GoldAccent)
                 }
@@ -520,17 +521,17 @@ fun AboutScreen(
                                 modifier = Modifier.weight(1f),
                                 testTag = "ai_changelog_summary_button",
                                 onClick = {
-                                    vm.askAi("تغییرات نسخه ۲.۲.۰ اپلیکیشن باشگاه چی (حذف ورود اجباری، ورود اختیاری گوگل و همگام‌سازی خودکار در تب پروفایل، حالت آفلاین، آپدیت تفاضلی Play Delta، اسکن PDF و کالری‌شمار) را در ۳ جمله انگیزشی خلاصه کن.")
+                                    vm.askAi("تغییرات نسخه ۶ اپلیکیشن باشگاه چی (شماره‌گذاری طبیعی نسخه‌ها، رفع خطای توکن اسکن PDF، افزودن اسکن عکس برنامه، فرم ساختاریافته ثبت ست و حرکت، تفکیک بخش‌های ورزش و تغذیه و مکمل با عکس‌های واقعی، و عکس و فیلم آموزشی حرکات مثل بالاسینه دمبل) را در ۳ جمله انگیزشی خلاصه کن.")
                                 }
                             )
                             Beveled3DButton(
-                                text = "پیش‌بینی نسخه ۳.۰",
+                                text = "پیش‌بینی نسخه ۷",
                                 icon = Icons.Default.NewReleases,
                                 containerColor = SkyBluePrimary,
                                 modifier = Modifier.weight(1f),
                                 testTag = "ai_next_version_button",
                                 onClick = {
-                                    vm.askAi("بر اساس قابلیت‌های نسخه ۲.۲.۰ باشگاه چی، ۳ قابلیت هیجان‌انگیز برای نسخه ۳.۰.۰ آینده این اپ بدنسازی پیشنهاد بده.")
+                                    vm.askAi("بر اساس قابلیت‌های نسخه ۶ باشگاه چی، ۳ قابلیت هیجان‌انگیز برای نسخه ۷ آینده این اپ بدنسازی پیشنهاد بده.")
                                 }
                             )
                         }

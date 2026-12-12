@@ -136,6 +136,7 @@ private fun BashgahChiAuthenticatedShell(vm: GymViewModel) {
     val workoutsState by vm.workoutsState.collectAsStateWithLifecycle()
     val mealsState by vm.mealsState.collectAsStateWithLifecycle()
     val attendanceState by vm.attendanceState.collectAsStateWithLifecycle()
+    val supplementsState by vm.supplementsState.collectAsStateWithLifecycle()
     val liveSteps by vm.liveSteps.collectAsStateWithLifecycle()
     val healthApps by vm.healthApps.collectAsStateWithLifecycle()
     val aiState by vm.aiState.collectAsStateWithLifecycle()
@@ -295,6 +296,7 @@ private fun BashgahChiAuthenticatedShell(vm: GymViewModel) {
                                         workoutsState = workoutsState,
                                         mealsState = mealsState,
                                         attendanceState = attendanceState,
+                                        supplements = supplementsState,
                                         liveSteps = liveSteps,
                                         healthApps = healthApps,
                                         aiState = aiState,

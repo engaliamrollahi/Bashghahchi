@@ -13,6 +13,7 @@ import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ResponseStoppedException
 import com.google.firebase.ai.type.Schema
 import com.google.firebase.ai.type.ServerException
 import com.google.firebase.ai.type.ThinkingLevel
@@ -37,8 +38,8 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "DualAiRepo"
-private const val PRIMARY_TIMEOUT_MS = 25_000L
-private const val FALLBACK_TIMEOUT_MS = 35_000L
+private const val PRIMARY_TIMEOUT_MS = 30_000L
+private const val FALLBACK_TIMEOUT_MS = 30_000L
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -100,7 +101,7 @@ class DualAiRepository {
     private fun pdfConfig(level: ThinkingLevel) = generationConfig {
         responseMimeType = "application/json"
         responseSchema = pdfWorkoutSchema
-        maxOutputTokens = 4096
+        maxOutputTokens = 8192
         thinkingConfig = thinkingConfig { thinkingLevel = level }
     }
 
@@ -119,7 +120,7 @@ class DualAiRepository {
     }
 
     private fun isTransientAiFailure(e: Exception): Boolean {
-        if (e is RequestTimeoutException || e is QuotaExceededException) return true
+        if (e is RequestTimeoutException || e is QuotaExceededException || e is ResponseStoppedException) return true
         if (e is ServerException) {
             val msg = e.message.orEmpty().lowercase()
             if ("app check" in msg || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg)) return false
@@ -214,18 +215,45 @@ class DualAiRepository {
         }
     }
 
+    private fun downscaleForAi(bmp: Bitmap, maxEdgePx: Int = 896): Bitmap {
+        val maxEdge = maxOf(bmp.width, bmp.height).coerceAtLeast(1)
+        if (maxEdge <= maxEdgePx) return bmp
+        val ratio = maxEdgePx.toFloat() / maxEdge
+        return Bitmap.createScaledBitmap(
+            bmp,
+            (bmp.width * ratio).toInt().coerceAtLeast(1),
+            (bmp.height * ratio).toInt().coerceAtLeast(1),
+            true
+        )
+    }
+
     suspend fun extractWorkoutsFromPdfPages(
         pages: List<Bitmap>,
         fileName: String,
         language: AppLanguage
+    ): Result<List<WorkoutPlanDoc>> = extractWorkoutsFromMedia(
+        pages = pages,
+        sourceLabel = fileName,
+        sourceType = "PDF",
+        language = language
+    )
+
+    suspend fun extractWorkoutsFromMedia(
+        pages: List<Bitmap>,
+        sourceLabel: String,
+        sourceType: String,
+        language: AppLanguage
     ): Result<List<WorkoutPlanDoc>> = try {
+        val normalizedSourceType = if (sourceType == "PDF") "PDF" else "AI"
+        val preparedPages = pages.take(4).map { downscaleForAi(it, 896) }
         val promptContent = content {
             text(
-                "Analyze these gym workout PDF pages (file: $fileName) and extract every training day into structured JSON. " +
-                    if (language == AppLanguage.EN) "Write labels and exercises in English."
+                "Analyze these gym workout ${if (normalizedSourceType == "PDF") "PDF pages" else "photos"} (source: $sourceLabel) " +
+                    "and extract every training day into structured JSON. " +
+                    if (language == AppLanguage.EN) "Write labels and exercises in clear English."
                     else "نام روزها و حرکات را خوانا و دقیق به فارسی بنویس (و در صورت وجود نام انگلیسی کنار آن بگذار)."
             )
-            pages.take(6).forEach { bmp -> image(bmp) }
+            preparedPages.forEach { bmp -> image(bmp) }
         }
 
         val jsonString = runWithFallback(primaryPdfModel, fallbackPdfModel) { model ->
@@ -237,17 +265,20 @@ class DualAiRepository {
         }
 
         if (jsonString.isBlank()) {
-            Result.failure(IllegalStateException("پاسخ استخراج PDF خالی بود."))
+            Result.failure(IllegalStateException("پاسخ استخراج برنامه خالی بود؛ لطفاً صفحه واضح‌تری انتخاب کنید."))
         } else {
             val root = JSONObject(jsonString)
-            val title = root.optString("programTitle", fileName.removeSuffix(".pdf")).ifBlank { "برنامه PDF" }
+            val fallbackTitle = sourceLabel.removeSuffix(".pdf").ifBlank {
+                if (normalizedSourceType == "PDF") "برنامه PDF" else "برنامه اسکن عکس"
+            }
+            val title = root.optString("programTitle", fallbackTitle).ifBlank { fallbackTitle }
             val daysArray = root.optJSONArray("days") ?: JSONArray()
             val workouts = mutableListOf<WorkoutPlanDoc>()
             for (i in 0 until daysArray.length()) {
                 val obj = daysArray.getJSONObject(i)
                 workouts += WorkoutPlanDoc(
                     title = "$title - ${obj.optString("dayLabel", "روز ${i + 1}")}".take(120),
-                    sourceType = "PDF",
+                    sourceType = normalizedSourceType,
                     dayLabel = obj.optString("dayLabel", "روز ${i + 1}").take(60),
                     exercisesSummary = obj.optString("exercisesSummary", "حرکات تمرینی استخراج‌شده").take(2000),
                     totalSets = obj.optInt("totalSets", 15).coerceIn(1, 200),
@@ -257,7 +288,7 @@ class DualAiRepository {
                 )
             }
             if (workouts.isEmpty()) {
-                Result.failure(IllegalStateException("روز تمرینی معتبری در PDF پیدا نشد."))
+                Result.failure(IllegalStateException("روز تمرینی معتبری در فایل یا عکس انتخاب‌شده پیدا نشد."))
             } else {
                 Result.success(workouts)
             }
@@ -265,8 +296,17 @@ class DualAiRepository {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Log.e(TAG, "PDF workout extraction failed", e)
-        Result.failure(e)
+        Log.e(TAG, "Media workout extraction failed", e)
+        val raw = e.localizedMessage.orEmpty()
+        val lower = raw.lowercase()
+        val friendlyMessage = when {
+            "app check" in lower || "403" in lower || "attestation" in lower || "token" in lower ->
+                "خطای توکن امنیتی App Check رخ داد (${raw.take(140)}). در نسخه غیرگوگل‌پلی یا بدون توکن دیباگ AI Studio، اعتبارسنجی App Check انجام نمی‌شود. می‌توانید از «ورود برنامه دستی پیشرفته» استفاده کنید."
+            e is ResponseStoppedException || "max_tokens" in lower ->
+                "حجم متن فایل زیاد بود و به سقف توکن خروجی رسید؛ لطفاً فایل با صفحات کمتر (حداکثر ۴ صفحه) یا عکس واضح‌تر انتخاب کنید."
+            else -> raw.ifBlank { "خطا در تحلیل فایل یا تصویر با هوش مصنوعی" }
+        }
+        Result.failure(IllegalStateException(friendlyMessage, e))
     }
 
     private suspend fun callOpenAi(
@@ -339,12 +379,12 @@ class DualAiRepository {
                 .addHeader("Accept", "application/vnd.github+json")
                 .build()
             httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext "v2.0.0 (Stable)"
+                if (!resp.isSuccessful) return@withContext "v6 (Stable)"
                 val obj = JSONObject(resp.body?.string().orEmpty())
-                obj.optString("tag_name", "v2.0.0")
+                obj.optString("tag_name", "v6")
             }
         } catch (_: Exception) {
-            "v2.0.0 (Offline)"
+            "v6 (Offline)"
         }
     }
 }
