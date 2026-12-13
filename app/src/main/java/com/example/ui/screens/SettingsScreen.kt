@@ -209,11 +209,10 @@ fun SettingsScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "${if (isEn) "Version" else "نسخه"}: ${BuildConfig.VERSION_NAME}  •  " +
-                        "${if (isEn) "Scanner" else "اسکنر"}: PDF + Photo (8K Token Guard)  •  " +
+                        "${if (isEn) "Scanner" else "اسکنر"}: PDF/Photo Split (6P • Auto-Meta)  •  " +
+                        "${if (isEn) "Calories" else "کالری"}: MET + USDA  •  " +
                         "${if (isEn) "Account" else "حساب"}: ${if (vm.isSignedIn) (if (isEn) "Google Cloud" else "گوگل متصل") else (if (isEn) "Offline Mode" else "آفلاین بدون ورود")}  •  " +
-                        "${if (isEn) "AI" else "موتور"}: ${if (settings.aiProvider == AiProvider.GEMINI) settings.geminiModelName else settings.openAiModelName}  •  " +
-                        "${if (isEn) "Font" else "فونت"}: ${if (isEn) settings.fontOption.labelEn else settings.fontOption.labelFa}  •  " +
-                        "${if (isEn) "Audio" else "صدا"}: ${if (settings.musicEnabled) "${(settings.musicVolume * 100).roundToInt()}%" else "Mute"}",
+                        "${if (isEn) "AI" else "موتور"}: ${if (settings.aiProvider == AiProvider.GEMINI) settings.geminiModelName else settings.openAiModelName}",
                     color = Color.White.copy(alpha = 0.9f),
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -276,9 +275,9 @@ fun SettingsScreen(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = if (isEn) {
-                            "PDF & Photo Vision Scanner (v${BuildConfig.VERSION_NAME}): Keyless Firebase AI Logic + App Check keep-rules active (up to 8192 output tokens)."
+                            "Smart Program Splitter v${BuildConfig.VERSION_NAME}: Keyless Firebase AI extracts metadata (Date, Age, Weight, Height), splits Workouts / Diet / Supplements up to 6 pages, and calculates MET & USDA calories."
                         } else {
-                            "اسکنر هوشمند PDF و عکس (نسخه ${BuildConfig.VERSION_NAME}): بدون نیاز به کلید API با Firebase AI Logic، حفاظت App Check در بیلد نهایی و سقف ۸۱۹۲ توکن."
+                            "تفکیک‌گر هوشمند برنامه نسخه ${BuildConfig.VERSION_NAME}: استخراج تاریخ/سن/وزن/قد، جداسازی خودکار روزهای تمرین، رژیم غذایی و مکمل/داروها تا ۶ صفحه با تخمین علمی کالری (Compendium MET و USDA)."
                         },
                         color = EmeraldSuccess,
                         fontSize = 11.sp

@@ -143,7 +143,7 @@ class HealthAndPdfManager(private val context: Context) {
         }
     }
 
-    suspend fun decodeImageBitmapsFromUris(uris: List<Uri>, maxImages: Int = 5): Result<List<Bitmap>> =
+    suspend fun decodeImageBitmapsFromUris(uris: List<Uri>, maxImages: Int = 6): Result<List<Bitmap>> =
         withContext(Dispatchers.IO) {
             try {
                 val bitmaps = mutableListOf<Bitmap>()
@@ -202,37 +202,47 @@ class HealthAndPdfManager(private val context: Context) {
             val canvas = page.canvas
             val titlePaint = Paint().apply {
                 color = Color.rgb(21, 101, 192)
-                textSize = 22f
+                textSize = 20f
                 isFakeBoldText = true
             }
             val bodyPaint = Paint().apply {
                 color = Color.BLACK
-                textSize = 14f
+                textSize = 12f
             }
-            canvas.drawText("BashgahChi Sample 3-Day Hypertrophy Plan", 40f, 60f, titlePaint)
+            canvas.drawText("BashgahChi Complete Sample Plan - Date: 1404/12/05", 36f, 52f, titlePaint)
             val lines = listOf(
-                "Day 1 - Chest & Triceps (Push) - 55 min",
-                "1. Barbell Bench Press: 4 sets x 10 reps (Rest 90s)",
-                "2. Incline Dumbbell Press: 4 sets x 12 reps",
-                "3. Pec Deck Fly: 3 sets x 15 reps",
-                "4. Tricep Rope Pushdown: 4 sets x 12 reps",
+                "Athlete: Ali Amrollahi | Age: 28 | Weight: 65 kg | Height: 178 cm",
                 "",
-                "Day 2 - Back & Biceps (Pull) - 50 min",
-                "1. Wide-Grip Lat Pulldown: 4 sets x 12 reps",
-                "2. Barbell Bent-Over Row: 4 sets x 10 reps",
-                "3. Single-Arm Dumbbell Row: 3 sets x 12 reps",
-                "4. Barbell Bicep Curl: 4 sets x 10 reps",
+                "--- WORKOUT PROGRAM ---",
+                "Day 1 - Chest & Shoulders (50 min)",
+                "1. Incline Dumbbell Press: 3x12",
+                "2. Chest Fly Machine: 3x15",
+                "3. Dumbbell Lateral Raise: 3x12",
+                "4. Wide-Grip Lat Pulldown: 3x12",
+                "5. Cable Face Pull: 3x12",
                 "",
-                "Day 3 - Legs & Core - 60 min",
-                "1. Barbell Back Squat: 4 sets x 8 reps",
-                "2. Leg Press Machine: 4 sets x 12 reps",
-                "3. Walking Lunges: 3 sets x 20 steps",
-                "4. Forearm Plank: 3 sets x 60 seconds"
+                "Day 2 - Back, Arms & Core (55 min)",
+                "1. Barbell Bent-Over Row: 4x10",
+                "2. Standing Cable Bicep Curl: 3x12",
+                "3. Tricep Rope Pushdown: 3x15",
+                "4. Forearm Plank: 3x45s",
+                "",
+                "--- DIET PLAN ---",
+                "Breakfast: 2 Boiled Eggs + Bread + 1 tbsp Peanut Butter",
+                "Pre-Workout Snack: 1 Banana + 1 Cup Cow Milk",
+                "Lunch (Post-Workout): 200g Grilled Chicken Breast + 150g Cooked Rice",
+                "Dinner: 150g Grilled Fish + Baked Potato",
+                "",
+                "--- SUPPLEMENTS & VITAMINS ---",
+                "Whey Protein: 30g Post-Workout",
+                "Creatine Monohydrate: 5g Daily after workout",
+                "Omega-3 Fish Oil: 1 capsule with Lunch",
+                "Vitamin D3 50000: 1 capsule biweekly after Lunch"
             )
-            var y = 110f
+            var y = 84f
             lines.forEach { line ->
-                canvas.drawText(line, 40f, y, bodyPaint)
-                y += 28f
+                canvas.drawText(line, 36f, y, bodyPaint)
+                y += 23f
             }
             doc.finishPage(page)
             FileOutputStream(pdfFile).use { doc.writeTo(it) }

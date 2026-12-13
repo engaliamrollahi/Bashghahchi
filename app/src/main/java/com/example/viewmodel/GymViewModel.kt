@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.catalog.ExerciseCatalog
+import com.example.data.catalog.ProgramCatalogMatcher
 import com.example.data.model.AiProvider
 import com.example.data.model.AiTone
 import com.example.data.model.AnimationLevel
@@ -19,6 +20,8 @@ import com.example.data.model.FitnessGoal
 import com.example.data.model.MainTab
 import com.example.data.model.MealLogDoc
 import com.example.data.model.MusicGenre
+import com.example.data.model.ScannedProgramBundle
+import com.example.data.model.ScannedProgramMetadata
 import com.example.data.model.SfxPack
 import com.example.data.model.SupplementLogDoc
 import com.example.data.model.ThemeModeOption
@@ -27,6 +30,7 @@ import com.example.data.model.TtsAccent
 import com.example.data.model.UiState
 import com.example.data.model.UserProfileDoc
 import com.example.data.model.WeatherTheme
+import com.example.data.model.WorkoutExerciseEntry
 import com.example.data.model.WorkoutPlanDoc
 import com.example.data.preferences.AppPreferencesRepository
 import com.example.data.preferences.AppSettingsState
@@ -131,6 +135,18 @@ class GymViewModel(
     val supplementsState: StateFlow<List<SupplementLogDoc>> = prefsRepo.localSupplementsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
+    val programMetaState: StateFlow<ScannedProgramMetadata?> = prefsRepo.scannedProgramMetaFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
+
+    val workoutExercisesMapState: StateFlow<Map<String, List<WorkoutExerciseEntry>>> = prefsRepo.workoutExercisesMapFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyMap())
+
+    val checkedExerciseIdsState: StateFlow<Set<String>> = prefsRepo.checkedExerciseIdsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptySet())
+
+    val checkedMealIdsState: StateFlow<Set<String>> = prefsRepo.checkedMealIdsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptySet())
+
     private val _selectedTab = MutableStateFlow(MainTab.HOME)
     val selectedTab: StateFlow<MainTab> = _selectedTab.asStateFlow()
 
@@ -155,7 +171,7 @@ class GymViewModel(
     private val _vpnStatus = MutableStateFlow<VpnConnectivityStatus?>(null)
     val vpnStatus: StateFlow<VpnConnectivityStatus?> = _vpnStatus.asStateFlow()
 
-    private val _latestGitHubTag = MutableStateFlow("v6")
+    private val _latestGitHubTag = MutableStateFlow("v8")
     val latestGitHubTag: StateFlow<String> = _latestGitHubTag.asStateFlow()
 
     private val _toastMessage = MutableStateFlow<String?>(null)
@@ -462,11 +478,11 @@ class GymViewModel(
         }
     }
 
-    // PDF Import & AI Extraction
+    // PDF & Photo Complete Program Import & AI Extraction (Workout + Diet + Supplements + Metadata)
     fun importPdfFromUri(uri: Uri) {
         viewModelScope.launch {
             _aiState.value = AiResponseState.Loading
-            val rendered = healthPdfManager.renderPdfFromUri(uri, maxPages = 4)
+            val rendered = healthPdfManager.renderPdfFromUri(uri, maxPages = 6)
             rendered.onFailure { err ->
                 _aiState.value = AiResponseState.Error(err.localizedMessage ?: "خطا در خواندن فایل PDF")
             }.onSuccess { result ->
@@ -492,30 +508,22 @@ class GymViewModel(
         if (uris.isEmpty()) return
         viewModelScope.launch {
             _aiState.value = AiResponseState.Loading
-            val decoded = healthPdfManager.decodeImageBitmapsFromUris(uris, maxImages = 4)
+            val decoded = healthPdfManager.decodeImageBitmapsFromUris(uris, maxImages = 6)
             decoded.onFailure { err ->
                 _aiState.value = AiResponseState.Error(err.localizedMessage ?: "خطا در خواندن تصویر برنامه")
             }.onSuccess { bitmaps ->
                 _pdfFileName.value = "اسکن عکس (${bitmaps.size} تصویر)"
                 _pdfTotalPages.value = bitmaps.size
                 _pdfPages.value = bitmaps
-                val result = aiRepo.extractWorkoutsFromMedia(
+                val result = aiRepo.extractCompleteProgramFromMedia(
                     pages = bitmaps,
                     sourceLabel = "برنامه عکس",
                     sourceType = "AI",
+                    athleteWeightKg = settings.value.weightKg,
                     language = settings.value.language
                 )
-                result.onSuccess { workouts ->
-                    workouts.forEach { w -> saveWorkoutRecord(w) }
-                    grantRewards(addCoins = 30, addXp = 120)
-                    _aiState.value = AiResponseState.Success(
-                        "اسکن عکس با موفقیت انجام شد و ${workouts.size} روز تمرینی به برنامه شما اضافه گردید!"
-                    )
-                    GymNotificationHelper.showNow(
-                        appContext,
-                        "برنامه از عکس آماده شد!",
-                        "${workouts.size} روز تمرینی از تصویر برنامه استخراج و ذخیره شد."
-                    )
+                result.onSuccess { bundle ->
+                    applyScannedBundle(bundle, isPdf = false, label = "تصویر برنامه")
                 }.onFailure { err ->
                     Log.e(TAG, "Image AI analysis failed", err)
                     _aiState.value = AiResponseState.Error(err.localizedMessage ?: "خطا در تحلیل عکس برنامه")
@@ -524,15 +532,16 @@ class GymViewModel(
         }
     }
 
-    private suspend fun saveWorkoutRecord(workout: WorkoutPlanDoc): Result<Unit> {
+    private suspend fun saveWorkoutRecord(workout: WorkoutPlanDoc): Result<String> {
         return if (currentUserId != null) {
-            firestoreRepo.addWorkout(workout)
+            firestoreRepo.addWorkout(workout).map { workout.id.ifBlank { workout.title } }
         } else {
             val current = prefsRepo.localWorkoutsFlow.first().toMutableList()
-            val withId = if (workout.id.isBlank()) workout.copy(id = "loc_${System.currentTimeMillis()}_${current.size}") else workout
+            val generatedId = if (workout.id.isBlank()) "loc_${System.currentTimeMillis()}_${current.size}" else workout.id
+            val withId = workout.copy(id = generatedId)
             current.add(0, withId)
             prefsRepo.saveLocalWorkouts(current)
-            Result.success(Unit)
+            Result.success(generatedId)
         }
     }
 
@@ -562,29 +571,142 @@ class GymViewModel(
     }
 
     private suspend fun analyzeLoadedPdfWithAi(pages: List<Bitmap>, fileName: String) {
-        val result = aiRepo.extractWorkoutsFromPdfPages(pages, fileName, settings.value.language)
-        result.onSuccess { workouts ->
-            workouts.forEach { w -> saveWorkoutRecord(w) }
-            grantRewards(addCoins = 30, addXp = 120)
-            _aiState.value = AiResponseState.Success(
-                "فایل «$fileName» با موفقیت تحلیل شد و ${workouts.size} روز تمرینی به برنامه شما اضافه گردید!"
-            )
-            GymNotificationHelper.showNow(
-                appContext,
-                "برنامه PDF آماده شد!",
-                "${workouts.size} روز تمرینی از فایل $fileName استخراج و ذخیره شد."
-            )
+        val result = aiRepo.extractCompleteProgramFromPdfPages(
+            pages = pages,
+            fileName = fileName,
+            athleteWeightKg = settings.value.weightKg,
+            language = settings.value.language
+        )
+        result.onSuccess { bundle ->
+            applyScannedBundle(bundle, isPdf = true, label = fileName)
         }.onFailure { err ->
             Log.e(TAG, "PDF AI analysis failed", err)
             _aiState.value = AiResponseState.Error(err.localizedMessage ?: "خطا در تحلیل PDF با جمینای")
         }
     }
 
+    private suspend fun applyScannedBundle(bundle: ScannedProgramBundle, isPdf: Boolean, label: String) {
+        // 1. Save extracted program metadata & auto-sync athlete profile (age, weight, height, name)
+        prefsRepo.saveScannedProgramMeta(bundle.metadata)
+        val s = settings.value
+        val newName = bundle.metadata.athleteName.takeIf { it.isNotBlank() } ?: s.displayName
+        val newWeight = bundle.metadata.weightKg ?: s.weightKg
+        val newHeight = bundle.metadata.heightCm ?: s.heightCm
+        val newBirthYear = bundle.metadata.age?.let { JalaliCalendar.today().year - it } ?: s.birthYear
+        if (newName != s.displayName || newWeight != s.weightKg || newHeight != s.heightCm || newBirthYear != s.birthYear) {
+            prefsRepo.updateProfile(
+                displayName = newName,
+                avatarId = s.avatarId,
+                gender = s.gender,
+                birthYear = newBirthYear.coerceIn(1300, 1405),
+                birthMonth = s.birthMonth,
+                birthDay = s.birthDay,
+                heightCm = newHeight,
+                weightKg = newWeight,
+                goal = s.goal,
+                calorieGoal = s.dailyCalorieGoal,
+                photoUri = s.customPhotoUri
+            )
+        }
+
+        // 2. Save workout days in reverse so Day 1 ends up at the top of list (index 0 prepend), & save structured exercises map
+        val updatedMap = prefsRepo.workoutExercisesMapFlow.first().toMutableMap()
+        bundle.workouts.asReversed().forEach { w ->
+            val savedKey = saveWorkoutRecord(w).getOrNull().orEmpty()
+            val entries = bundle.workoutItemsByTempTitle[w.title]
+                ?: ProgramCatalogMatcher.parseExercisesFromSummary(savedKey.ifBlank { w.title }, w.exercisesSummary, newWeight)
+            if (savedKey.isNotBlank()) updatedMap[savedKey] = entries
+            updatedMap[w.title] = entries
+        }
+        prefsRepo.saveWorkoutExercisesMap(updatedMap)
+
+        // 3. Save separated diet meals into Nutrition section
+        bundle.meals.asReversed().forEach { meal ->
+            saveMealRecord(meal)
+        }
+
+        // 4. Merge separated supplements & pharmacy drugs into Supplements section
+        if (bundle.supplements.isNotEmpty()) {
+            val existingSups = prefsRepo.localSupplementsFlow.first()
+            val existingNames = existingSups.map { it.name.trim().lowercase() }.toSet()
+            val freshSups = bundle.supplements.filterNot { it.name.trim().lowercase() in existingNames }
+            if (freshSups.isNotEmpty()) {
+                prefsRepo.saveLocalSupplements(freshSups + existingSups)
+            }
+        }
+
+        grantRewards(addCoins = 35, addXp = 140)
+        val metaSummary = buildList {
+            if (bundle.metadata.programDate.isNotBlank()) add("تاریخ: ${bundle.metadata.programDate}")
+            bundle.metadata.age?.let { add("سن: $it") }
+            bundle.metadata.weightKg?.let { add("وزن: ${it.toInt()}kg") }
+            bundle.metadata.heightCm?.let { add("قد: ${it}cm") }
+        }.joinToString(" • ")
+
+        val msg = buildString {
+            append(if (isPdf) "فایل «$label» با موفقیت تفکیک و استخراج شد: " else "اسکن عکس با موفقیت انجام شد: ")
+            append("${bundle.workouts.size} روز تمرین، ${bundle.meals.size} وعده غذایی و ${bundle.supplements.size} مکمل/دارو.")
+            if (metaSummary.isNotBlank()) append("\nمشخصات استخراج‌شده: $metaSummary")
+        }
+        _aiState.value = AiResponseState.Success(msg)
+        GymNotificationHelper.showNow(
+            appContext,
+            "برنامه کامل تفکیک و آماده شد!",
+            "${bundle.workouts.size} روز تمرین + ${bundle.meals.size} وعده + ${bundle.supplements.size} مکمل ذخیره شد."
+        )
+    }
+
+    fun toggleExerciseItemDone(workout: WorkoutPlanDoc, exerciseId: String) {
+        viewModelScope.launch {
+            val currentChecked = prefsRepo.checkedExerciseIdsFlow.first().toMutableSet()
+            val nowChecked = if (exerciseId in currentChecked) {
+                currentChecked.remove(exerciseId)
+                false
+            } else {
+                currentChecked.add(exerciseId)
+                true
+            }
+            prefsRepo.saveCheckedExerciseIds(currentChecked)
+            if (nowChecked) {
+                grantRewards(addCoins = 3, addXp = 15)
+                val entries = workoutExercisesMapState.value[workout.id]
+                    ?: workoutExercisesMapState.value[workout.title]
+                    ?: ProgramCatalogMatcher.parseExercisesFromSummary(workout.id, workout.exercisesSummary, settings.value.weightKg)
+                if (entries.isNotEmpty() && entries.all { it.id in currentChecked } && !workout.completed) {
+                    toggleWorkoutDone(workout)
+                }
+            }
+        }
+    }
+
+    fun toggleMealConsumed(mealId: String) {
+        viewModelScope.launch {
+            val currentChecked = prefsRepo.checkedMealIdsFlow.first().toMutableSet()
+            val nowChecked = if (mealId in currentChecked) {
+                currentChecked.remove(mealId)
+                false
+            } else {
+                currentChecked.add(mealId)
+                true
+            }
+            prefsRepo.saveCheckedMealIds(currentChecked)
+            if (nowChecked) {
+                grantRewards(addCoins = 2, addXp = 10)
+            }
+        }
+    }
+
     fun seedStarterWorkouts() {
         viewModelScope.launch {
+            val updatedMap = prefsRepo.workoutExercisesMapFlow.first().toMutableMap()
+            val weight = settings.value.weightKg
             ExerciseCatalog.starterWorkouts.forEach { w ->
-                saveWorkoutRecord(w)
+                val savedKey = saveWorkoutRecord(w).getOrNull() ?: w.id
+                val entries = ProgramCatalogMatcher.parseExercisesFromSummary(savedKey, w.exercisesSummary, weight)
+                updatedMap[savedKey] = entries
+                updatedMap[w.title] = entries
             }
+            prefsRepo.saveWorkoutExercisesMap(updatedMap)
             playCoinSfx()
             _toastMessage.value = "۳ برنامه استاندارد پوش/پول/پا اضافه شد!"
         }
@@ -592,19 +714,25 @@ class GymViewModel(
 
     fun addCustomWorkout(title: String, dayLabel: String, exercises: String, sets: Int, mins: Int, calories: Int) {
         viewModelScope.launch {
-            val res = saveWorkoutRecord(
-                WorkoutPlanDoc(
-                    title = title.ifBlank { "برنامه تمرینی جدید" },
-                    sourceType = "CUSTOM",
-                    dayLabel = dayLabel.ifBlank { "امروز" },
-                    exercisesSummary = exercises.ifBlank { "پرس سینه ۴×۱۰، زیربغل ۴×۱۰" },
-                    totalSets = sets.coerceIn(1, 200),
-                    estimatedMinutes = mins.coerceIn(5, 300),
-                    caloriesBurned = calories.coerceIn(50, 3000),
-                    completed = false
-                )
+            val cleanTitle = title.ifBlank { "برنامه تمرینی جدید" }
+            val cleanEx = exercises.ifBlank { "پرس سینه ۴×۱۰، زیربغل ۴×۱۰" }
+            val doc = WorkoutPlanDoc(
+                title = cleanTitle,
+                sourceType = "CUSTOM",
+                dayLabel = dayLabel.ifBlank { "امروز" },
+                exercisesSummary = cleanEx,
+                totalSets = sets.coerceIn(1, 200),
+                estimatedMinutes = mins.coerceIn(5, 300),
+                caloriesBurned = calories.coerceIn(50, 3000),
+                completed = false
             )
-            res.onSuccess {
+            val res = saveWorkoutRecord(doc)
+            res.onSuccess { savedKey ->
+                val map = prefsRepo.workoutExercisesMapFlow.first().toMutableMap()
+                val entries = ProgramCatalogMatcher.parseExercisesFromSummary(savedKey, cleanEx, settings.value.weightKg)
+                map[savedKey] = entries
+                map[cleanTitle] = entries
+                prefsRepo.saveWorkoutExercisesMap(map)
                 grantRewards(addCoins = 10, addXp = 30)
                 _toastMessage.value = "برنامه تمرینی ذخیره شد!"
             }.onFailure {
@@ -726,8 +854,16 @@ class GymViewModel(
         }
     }
 
-    // Supplements CRUD
-    fun addSupplement(name: String, dosage: String, timingFa: String, timingEn: String, notes: String = "") {
+    // Supplements & Pharmacy Drugs CRUD
+    fun addSupplement(
+        name: String,
+        dosage: String,
+        timingFa: String,
+        timingEn: String,
+        notes: String = "",
+        category: String = "مکمل ورزشی",
+        calories: Int = 0
+    ) {
         viewModelScope.launch {
             val current = prefsRepo.localSupplementsFlow.first().toMutableList()
             val doc = SupplementLogDoc(
@@ -737,7 +873,9 @@ class GymViewModel(
                 timingFa = timingFa.ifBlank { "بعد تمرین" },
                 timingEn = timingEn.ifBlank { "Post-Workout" },
                 notes = notes,
-                takenDateKey = ""
+                takenDateKey = "",
+                category = category.ifBlank { "مکمل ورزشی" },
+                calories = calories.coerceIn(0, 1500)
             )
             current.add(0, doc)
             prefsRepo.saveLocalSupplements(current)
@@ -996,7 +1134,7 @@ class GymViewModel(
         val attendance = (attendanceState.value as? UiState.Success)?.data.orEmpty()
         val supplements = supplementsState.value
         val report = buildString {
-            appendLine("=== BashgahChi Backup v6 ===")
+            appendLine("=== BashgahChi Backup v8 ===")
             appendLine("Athlete: ${s.displayName} | Level: ${s.level} | XP: ${s.xp} | Coins: ${s.coins}")
             appendLine("Workouts (${workouts.size}):")
             workouts.forEach { appendLine("- [${if (it.completed) "DONE" else "TODO"}] ${it.title} (${it.dayLabel})") }

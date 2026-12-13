@@ -21,12 +21,14 @@ import com.example.data.model.CardStyle
 import com.example.data.model.FitnessGoal
 import com.example.data.model.MealLogDoc
 import com.example.data.model.MusicGenre
+import com.example.data.model.ScannedProgramMetadata
 import com.example.data.model.SfxPack
 import com.example.data.model.SupplementLogDoc
 import com.example.data.model.ThemeModeOption
 import com.example.data.model.ThinkingDepth
 import com.example.data.model.TtsAccent
 import com.example.data.model.WeatherTheme
+import com.example.data.model.WorkoutExerciseEntry
 import com.example.data.model.WorkoutPlanDoc
 import com.example.ui.theme.AppFontOption
 import com.example.util.JalaliCalendar
@@ -188,6 +190,10 @@ class AppPreferencesRepository(private val context: Context) {
         val LOCAL_MEALS_JSON = stringPreferencesKey("local_meals_json")
         val LOCAL_ATTENDANCE_JSON = stringPreferencesKey("local_attendance_json")
         val LOCAL_SUPPLEMENTS_JSON = stringPreferencesKey("local_supplements_json")
+        val SCANNED_META_JSON = stringPreferencesKey("scanned_meta_json")
+        val WORKOUT_EXERCISES_MAP_JSON = stringPreferencesKey("workout_exercises_map_json")
+        val CHECKED_EXERCISE_IDS_JSON = stringPreferencesKey("checked_exercise_ids_json")
+        val CHECKED_MEAL_IDS_JSON = stringPreferencesKey("checked_meal_ids_json")
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(raw: String?, default: T): T =
@@ -436,6 +442,22 @@ class AppPreferencesRepository(private val context: Context) {
         parseSupplementsJson(prefs[Keys.LOCAL_SUPPLEMENTS_JSON].orEmpty())
     }
 
+    val scannedProgramMetaFlow: Flow<ScannedProgramMetadata?> = context.gymDataStore.data.map { prefs ->
+        parseScannedMetaJson(prefs[Keys.SCANNED_META_JSON].orEmpty())
+    }
+
+    val workoutExercisesMapFlow: Flow<Map<String, List<WorkoutExerciseEntry>>> = context.gymDataStore.data.map { prefs ->
+        parseWorkoutExercisesMapJson(prefs[Keys.WORKOUT_EXERCISES_MAP_JSON].orEmpty())
+    }
+
+    val checkedExerciseIdsFlow: Flow<Set<String>> = context.gymDataStore.data.map { prefs ->
+        parseStringSetJson(prefs[Keys.CHECKED_EXERCISE_IDS_JSON].orEmpty())
+    }
+
+    val checkedMealIdsFlow: Flow<Set<String>> = context.gymDataStore.data.map { prefs ->
+        parseStringSetJson(prefs[Keys.CHECKED_MEAL_IDS_JSON].orEmpty())
+    }
+
     suspend fun saveLocalWorkouts(items: List<WorkoutPlanDoc>) = update { prefs ->
         val arr = JSONArray()
         items.forEach { w ->
@@ -470,6 +492,9 @@ class AppPreferencesRepository(private val context: Context) {
                     put("carbsGrams", m.carbsGrams)
                     put("fatGrams", m.fatGrams)
                     put("dateKey", m.dateKey)
+                    put("timingLabel", m.timingLabel)
+                    put("calorieSource", m.calorieSource)
+                    put("consumed", m.consumed)
                 }
             )
         }
@@ -507,10 +532,57 @@ class AppPreferencesRepository(private val context: Context) {
                     put("timingEn", s.timingEn)
                     put("notes", s.notes)
                     put("takenDateKey", s.takenDateKey)
+                    put("category", s.category)
+                    put("calories", s.calories)
                 }
             )
         }
         prefs[Keys.LOCAL_SUPPLEMENTS_JSON] = arr.toString()
+    }
+
+    suspend fun saveScannedProgramMeta(meta: ScannedProgramMetadata) = update { prefs ->
+        val obj = JSONObject().apply {
+            put("programTitle", meta.programTitle)
+            put("programDate", meta.programDate)
+            put("athleteName", meta.athleteName)
+            meta.age?.let { put("age", it) }
+            meta.weightKg?.let { put("weightKg", it.toDouble()) }
+            meta.heightCm?.let { put("heightCm", it) }
+            put("sourceLabel", meta.sourceLabel)
+            put("dietGuidelines", JSONArray(meta.dietGuidelines))
+        }
+        prefs[Keys.SCANNED_META_JSON] = obj.toString()
+    }
+
+    suspend fun saveWorkoutExercisesMap(map: Map<String, List<WorkoutExerciseEntry>>) = update { prefs ->
+        val root = JSONObject()
+        map.forEach { (workoutKey, list) ->
+            val arr = JSONArray()
+            list.forEach { ex ->
+                arr.put(
+                    JSONObject().apply {
+                        put("id", ex.id)
+                        put("name", ex.name)
+                        put("sets", ex.sets)
+                        put("repsAndNotes", ex.repsAndNotes)
+                        if (ex.matchedCatalogId != null) put("matchedCatalogId", ex.matchedCatalogId)
+                        put("estimatedCaloriesBurned", ex.estimatedCaloriesBurned)
+                        put("calorieSourceNote", ex.calorieSourceNote)
+                        put("completed", ex.completed)
+                    }
+                )
+            }
+            root.put(workoutKey, arr)
+        }
+        prefs[Keys.WORKOUT_EXERCISES_MAP_JSON] = root.toString()
+    }
+
+    suspend fun saveCheckedExerciseIds(ids: Set<String>) = update { prefs ->
+        prefs[Keys.CHECKED_EXERCISE_IDS_JSON] = JSONArray(ids.toList()).toString()
+    }
+
+    suspend fun saveCheckedMealIds(ids: Set<String>) = update { prefs ->
+        prefs[Keys.CHECKED_MEAL_IDS_JSON] = JSONArray(ids.toList()).toString()
     }
 
     suspend fun clearLocalGuestRecords() = update { prefs ->
@@ -555,7 +627,10 @@ class AppPreferencesRepository(private val context: Context) {
                     proteinGrams = o.optInt("proteinGrams", 0),
                     carbsGrams = o.optInt("carbsGrams", 0),
                     fatGrams = o.optInt("fatGrams", 0),
-                    dateKey = o.optString("dateKey")
+                    dateKey = o.optString("dateKey"),
+                    timingLabel = o.optString("timingLabel"),
+                    calorieSource = o.optString("calorieSource"),
+                    consumed = o.optBoolean("consumed", false)
                 )
             }
         }.getOrDefault(emptyList())
@@ -594,10 +669,69 @@ class AppPreferencesRepository(private val context: Context) {
                     timingFa = o.optString("timingFa"),
                     timingEn = o.optString("timingEn"),
                     notes = o.optString("notes"),
-                    takenDateKey = o.optString("takenDateKey")
+                    takenDateKey = o.optString("takenDateKey"),
+                    category = o.optString("category", "مکمل ورزشی"),
+                    calories = o.optInt("calories", 0)
                 )
             }
         }.getOrDefault(emptyList())
+    }
+
+    private fun parseScannedMetaJson(raw: String): ScannedProgramMetadata? {
+        if (raw.isBlank()) return null
+        return runCatching {
+            val o = JSONObject(raw)
+            val guidelinesArr = o.optJSONArray("dietGuidelines") ?: JSONArray()
+            val guidelines = (0 until guidelinesArr.length()).mapNotNull { idx ->
+                guidelinesArr.optString(idx).takeIf { it.isNotBlank() }
+            }
+            ScannedProgramMetadata(
+                programTitle = o.optString("programTitle"),
+                programDate = o.optString("programDate"),
+                athleteName = o.optString("athleteName"),
+                age = if (o.has("age")) o.optInt("age").takeIf { it in 10..99 } else null,
+                weightKg = if (o.has("weightKg")) o.optDouble("weightKg").toFloat().takeIf { it in 30f..250f } else null,
+                heightCm = if (o.has("heightCm")) o.optInt("heightCm").takeIf { it in 100..250 } else null,
+                dietGuidelines = guidelines,
+                sourceLabel = o.optString("sourceLabel")
+            )
+        }.getOrNull()
+    }
+
+    private fun parseWorkoutExercisesMapJson(raw: String): Map<String, List<WorkoutExerciseEntry>> {
+        if (raw.isBlank()) return emptyMap()
+        return runCatching {
+            val root = JSONObject(raw)
+            val map = mutableMapOf<String, List<WorkoutExerciseEntry>>()
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val arr = root.optJSONArray(k) ?: continue
+                val list = (0 until arr.length()).map { idx ->
+                    val o = arr.getJSONObject(idx)
+                    WorkoutExerciseEntry(
+                        id = o.optString("id"),
+                        name = o.optString("name"),
+                        sets = o.optInt("sets", 3),
+                        repsAndNotes = o.optString("repsAndNotes", "12"),
+                        matchedCatalogId = if (o.has("matchedCatalogId")) o.optString("matchedCatalogId").takeIf { it.isNotBlank() } else null,
+                        estimatedCaloriesBurned = o.optInt("estimatedCaloriesBurned", 35),
+                        calorieSourceNote = o.optString("calorieSourceNote", "Compendium 3.5 MET"),
+                        completed = o.optBoolean("completed", false)
+                    )
+                }
+                map[k] = list
+            }
+            map
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun parseStringSetJson(raw: String): Set<String> {
+        if (raw.isBlank()) return emptySet()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }.toSet()
+        }.getOrDefault(emptySet())
     }
 
     suspend fun resetAll() = update { it.clear() }

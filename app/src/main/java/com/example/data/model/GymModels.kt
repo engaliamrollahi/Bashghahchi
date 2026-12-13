@@ -3,6 +3,7 @@ package com.example.data.model
 import androidx.annotation.Keep
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.Exclude
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
@@ -240,6 +241,9 @@ data class MealLogDoc(
     val carbsGrams: Int = 0,
     val fatGrams: Int = 0,
     val dateKey: String = "",
+    @get:Exclude val timingLabel: String = "",
+    @get:Exclude val calorieSource: String = "",
+    @get:Exclude val consumed: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -366,7 +370,9 @@ data class SupplementLogDoc(
     val timingFa: String = "",
     val timingEn: String = "",
     val notes: String = "",
-    val takenDateKey: String = ""
+    val takenDateKey: String = "",
+    val category: String = "مکمل ورزشی",
+    val calories: Int = 0
 )
 
 data class SupplementPreset(
@@ -387,6 +393,36 @@ data class ManualExerciseDraft(
     val reps: String = "10",
     val weightKg: String = "",
     val restSec: Int = 90
+)
+
+data class WorkoutExerciseEntry(
+    val id: String,
+    val name: String,
+    val sets: Int = 3,
+    val repsAndNotes: String = "12",
+    val matchedCatalogId: String? = null,
+    val estimatedCaloriesBurned: Int = 35,
+    val calorieSourceNote: String = "Compendium 3.5 MET",
+    val completed: Boolean = false
+)
+
+data class ScannedProgramMetadata(
+    val programTitle: String = "",
+    val programDate: String = "",
+    val athleteName: String = "",
+    val age: Int? = null,
+    val weightKg: Float? = null,
+    val heightCm: Int? = null,
+    val dietGuidelines: List<String> = emptyList(),
+    val sourceLabel: String = ""
+)
+
+data class ScannedProgramBundle(
+    val metadata: ScannedProgramMetadata,
+    val workouts: List<WorkoutPlanDoc>,
+    val workoutItemsByTempTitle: Map<String, List<WorkoutExerciseEntry>>,
+    val meals: List<MealLogDoc>,
+    val supplements: List<SupplementLogDoc>
 )
 
 sealed interface UiState<out T> {
