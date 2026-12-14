@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -78,13 +79,19 @@ import kotlinx.coroutines.flow.callbackFlow
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         configureAppCheck(this, intent)
+        enableEdgeToEdge()
         GymNotificationHelper.ensureChannels(this)
 
         setContent {
             BashgahChiRoot()
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        configureAppCheck(this, intent)
     }
 }
 
@@ -115,7 +122,7 @@ private fun BashgahChiRoot() {
                         appContext = appContext,
                         prefsRepo = prefsRepo,
                         firestoreRepo = GymFirestoreRepository(appContext),
-                        aiRepo = DualAiRepository(),
+                        aiRepo = DualAiRepository(appContext),
                         soundEngine = SoundAndTtsEngine(appContext),
                         healthPdfManager = HealthAndPdfManager(appContext),
                         currentUserId = currentUser?.uid,

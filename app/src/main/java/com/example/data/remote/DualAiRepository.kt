@@ -1,5 +1,6 @@
 package com.example.data.remote
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import com.example.BuildConfig
@@ -14,6 +15,9 @@ import com.example.data.model.SupplementLogDoc
 import com.example.data.model.ThinkingDepth
 import com.example.data.model.WorkoutExerciseEntry
 import com.example.data.model.WorkoutPlanDoc
+import com.example.firebase.ensureValidAppCheckToken
+import com.example.firebase.getActiveAppCheckProviderLabel
+import com.example.firebase.getLastAppCheckDiagnostic
 import com.example.util.JalaliCalendar
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
@@ -62,7 +66,9 @@ data class VpnConnectivityStatus(
     val detail: String
 )
 
-class DualAiRepository {
+class DualAiRepository(
+    private val appContext: Context? = null
+) {
 
     private val httpClient by lazy {
         OkHttpClient.Builder()
@@ -181,11 +187,17 @@ class DualAiRepository {
         return false
     }
 
+    private fun isAppCheckFailure(e: Exception): Boolean {
+        val msg = e.message.orEmpty().lowercase()
+        return "app check" in msg || "attestation" in msg || Regex("\\b403\\b").containsMatchIn(msg)
+    }
+
     private suspend fun <T> runWithFallback(
         primary: GenerativeModel,
         fallback: GenerativeModel,
         block: suspend (GenerativeModel) -> T
     ): T {
+        ensureValidAppCheckToken(appContext, forceRefresh = false)
         try {
             return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
         } catch (e: TimeoutCancellationException) {
@@ -194,6 +206,14 @@ class DualAiRepository {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (isAppCheckFailure(e) && appContext != null) {
+                Log.w(TAG, "App Check error on primary attempt; refreshing token and retrying once", e)
+                val refreshed = ensureValidAppCheckToken(appContext, forceRefresh = true)
+                if (refreshed) {
+                    return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
+                }
+                throw e
+            }
             if (!isTransientAiFailure(e)) throw e
             Log.w(TAG, "Primary model transient failure; falling back", e)
         }
@@ -484,8 +504,11 @@ class DualAiRepository {
         val raw = e.localizedMessage.orEmpty()
         val lower = raw.lowercase()
         val friendlyMessage = when {
-            "app check" in lower || "403" in lower || "attestation" in lower || "token" in lower ->
-                "خطای توکن امنیتی App Check رخ داد (${raw.take(140)}). در نسخه غیرگوگل‌پلی یا بدون توکن دیباگ AI Studio، اعتبارسنجی App Check انجام نمی‌شود. می‌توانید از «فرم دستی حرکات» استفاده کنید."
+            "app check" in lower || "403" in lower || "attestation" in lower || "token" in lower -> {
+                val diag = getLastAppCheckDiagnostic()?.let { " | جزئیات: ${it.take(120)}" }.orEmpty()
+                val providerInfo = getActiveAppCheckProviderLabel()
+                "خطای تایید امنیتی App Check (${raw.take(120)}) • ارائه‌دهنده: $providerInfo$diag. لطفاً اتصال اینترنت/گوگل‌پلی را بررسی کرده و دوباره امتحان کنید یا از «فرم دستی حرکات» استفاده کنید."
+            }
             e is ResponseStoppedException || "max_tokens" in lower ->
                 "حجم متن فایل زیاد بود و به سقف توکن خروجی رسید؛ لطفاً فایل با صفحات کمتر (حداکثر ۶ صفحه) یا عکس واضح‌تر انتخاب کنید."
             else -> raw.ifBlank { "خطا در تحلیل فایل یا تصویر با هوش مصنوعی" }
@@ -563,12 +586,12 @@ class DualAiRepository {
                 .addHeader("Accept", "application/vnd.github+json")
                 .build()
             httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext "v8 (Stable)"
+                if (!resp.isSuccessful) return@withContext "v9 (Stable)"
                 val obj = JSONObject(resp.body?.string().orEmpty())
-                obj.optString("tag_name", "v8")
+                obj.optString("tag_name", "v9")
             }
         } catch (_: Exception) {
-            "v8 (Offline)"
+            "v9 (Offline)"
         }
     }
 }

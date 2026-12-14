@@ -91,6 +91,7 @@ import com.example.data.model.TtsAccent
 import com.example.data.model.WeatherTheme
 import com.example.data.preferences.AppSettingsState
 import com.example.data.remote.VpnConnectivityStatus
+import com.example.firebase.getActiveAppCheckProviderLabel
 import com.example.system.DeltaUpdatePhase
 import com.example.system.DeltaUpdateUiState
 import com.example.system.GymNotificationHelper
@@ -208,9 +209,9 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "${if (isEn) "Version" else "نسخه"}: ${BuildConfig.VERSION_NAME}  •  " +
+                    text = "${if (isEn) "Version" else "نسخه"}: ${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE})  •  " +
+                        "${if (isEn) "App Check" else "امنیت AI"}: ${getActiveAppCheckProviderLabel()}  •  " +
                         "${if (isEn) "Scanner" else "اسکنر"}: PDF/Photo Split (6P • Auto-Meta)  •  " +
-                        "${if (isEn) "Calories" else "کالری"}: MET + USDA  •  " +
                         "${if (isEn) "Account" else "حساب"}: ${if (vm.isSignedIn) (if (isEn) "Google Cloud" else "گوگل متصل") else (if (isEn) "Offline Mode" else "آفلاین بدون ورود")}  •  " +
                         "${if (isEn) "AI" else "موتور"}: ${if (settings.aiProvider == AiProvider.GEMINI) settings.geminiModelName else settings.openAiModelName}",
                     color = Color.White.copy(alpha = 0.9f),
@@ -275,9 +276,9 @@ fun SettingsScreen(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = if (isEn) {
-                            "Smart Program Splitter v${BuildConfig.VERSION_NAME}: Keyless Firebase AI extracts metadata (Date, Age, Weight, Height), splits Workouts / Diet / Supplements up to 6 pages, and calculates MET & USDA calories."
+                            "Smart Program Splitter v${BuildConfig.VERSION_NAME}: Keyless Firebase AI (${getActiveAppCheckProviderLabel()}) extracts metadata, splits Workouts / Diet / Supplements up to 6 pages, and calculates MET & USDA calories."
                         } else {
-                            "تفکیک‌گر هوشمند برنامه نسخه ${BuildConfig.VERSION_NAME}: استخراج تاریخ/سن/وزن/قد، جداسازی خودکار روزهای تمرین، رژیم غذایی و مکمل/داروها تا ۶ صفحه با تخمین علمی کالری (Compendium MET و USDA)."
+                            "تفکیک‌گر هوشمند برنامه نسخه ${BuildConfig.VERSION_NAME} (${getActiveAppCheckProviderLabel()}): استخراج تاریخ/سن/وزن/قد، جداسازی خودکار روزهای تمرین، رژیم غذایی و مکمل/داروها تا ۶ صفحه با بازیابی خودکار توکن امنیتی."
                         },
                         color = EmeraldSuccess,
                         fontSize = 11.sp

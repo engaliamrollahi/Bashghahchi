@@ -149,7 +149,7 @@ fun AboutScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "کدهای فعال نسخه ۸:\nnew  •  bashgah  •  gold100  •  coffee10  •  vipfit",
+                        "کدهای فعال نسخه ۹:\nnew  •  bashgah  •  gold100  •  coffee10  •  vipfit",
                         color = EmeraldSuccess,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -183,11 +183,11 @@ fun AboutScreen(
             title = { Text("سوالات متداول (FAQ)", color = GoldAccent, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "• تفکیک خودکار PDF و عکس چطور کار می‌کند؟ در نسخه ۸ با اسکن یک فایل PDF تا ۶ صفحه (یا عکس گالری)، هوش مصنوعی تاریخ برنامه، نام، سن، وزن و قد را استخراج کرده و هم‌زمان روزهای تمرین، وعده‌های غذایی و مکمل‌ها/داروها را هرکدام در بخش اختصاصی خود ذخیره می‌کند.\n" +
+                    "• خطای App Check در اسکن PDF چطور برطرف شده؟ در نسخه ۹ سیستم App Check به‌طور خودکار در محیط شبیه‌ساز از توکن دیباگ و روی گوشی‌های واقعی از تایید امنیتی reCAPTCHA Enterprise (با بازیابی خودکار پس از وصل VPN/اینترنت) استفاده می‌کند.\n" +
+                        "• تفکیک خودکار PDF و عکس چطور کار می‌کند؟ با اسکن یک فایل PDF تا ۶ صفحه (یا عکس گالری)، هوش مصنوعی تاریخ برنامه، نام، سن، وزن و قد را استخراج کرده و هم‌زمان روزهای تمرین، وعده‌های غذایی و مکمل‌ها/داروها را هرکدام در بخش اختصاصی خود ذخیره می‌کند.\n" +
                         "• چک‌لیست و اتصال به بانک حرکات کجاست؟ کنار تک‌تک حرکات هر روز تمرین، وعده‌های غذایی و مکمل/داروها تیک چک‌لیست قرار دارد و کنار هر حرکت دکمه «فیلم» آن حرکت را مستقیماً از بانک حرکات با عکس و انیمیشن باز می‌کند.\n" +
-                        "• کالری حرکات و غذاها از کجا محاسبه می‌شود؟ کالری‌سوزی حرکات طبق جدول علمی Compendium of Physical Activities (ضریب MET × وزن ورزشکار × مدت) و کالری غذاها (مثل شیر، مرغ، برنج، تخم‌مرغ، گینر) طبق جدول USDA FoodData Central برآورد می‌شود.\n" +
-                        "• چرا شماره نسخه برنامه با اعداد طبیعی است؟ برای سادگی و خوانایی بیشتر، نسخه‌های برنامه با اعداد طبیعی (۶، ۷، ۸...) شماره‌گذاری می‌شوند.\n" +
-                        "• آیا برای شروع باید وارد حساب گوگل شوم؟ خیر؛ برنامه کاملاً آفلاین و فوری باز می‌شود و هر زمان خواستید از تب «پروفایل» با گوگل همگام‌سازی کنید.",
+                        "• کالری حرکات و غذاها از کجا محاسبه می‌شود؟ کالری‌سوزی حرکات طبق جدول علمی Compendium of Physical Activities (ضریب MET × وزن ورزشکار × مدت) و کالری غذاها طبق جدول USDA FoodData Central برآورد می‌شود.\n" +
+                        "• چرا شماره نسخه برنامه با اعداد طبیعی است؟ برای سادگی و خوانایی بیشتر، نسخه‌های برنامه با اعداد طبیعی (۷، ۸، ۹...) شماره‌گذاری می‌شوند.",
                     color = Color.White,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -499,7 +499,7 @@ fun AboutScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.History, contentDescription = null, tint = GoldAccent)
                         Spacer(Modifier.width(8.dp))
-                        Text("تغییرات ۱۰گانه تا نسخه ۸ و پیش‌بینی نسخه بعد", color = GoldAccent, fontWeight = FontWeight.Bold)
+                        Text("تغییرات ۱۰گانه تا نسخه ۹ و پیش‌بینی نسخه بعد", color = GoldAccent, fontWeight = FontWeight.Bold)
                     }
                     Icon(if (expandChangelog) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = GoldAccent)
                 }
@@ -520,17 +520,17 @@ fun AboutScreen(
                                 modifier = Modifier.weight(1f),
                                 testTag = "ai_changelog_summary_button",
                                 onClick = {
-                                    vm.askAi("تغییرات نسخه ۸ اپلیکیشن باشگاه چی (استخراج تاریخ/سن/وزن/قد، تفکیک خودکار حرکات ورزشی و تغذیه و مکمل/دارو از PDF تا ۶ صفحه، چک‌لیست تعاملی تک‌تک حرکات با لینک به بانک حرکات و کالری‌شماری علمی Compendium MET و USDA) را در ۳ جمله انگیزشی خلاصه کن.")
+                                    vm.askAi("تغییرات نسخه ۹ اپلیکیشن باشگاه چی (رفع کامل خطای توکن App Check روی گوشی‌های واقعی و گوگل‌پلی، بازیابی خودکار توکن، استخراج تاریخ/سن/وزن/قد، تفکیک خودکار حرکات ورزشی و تغذیه و مکمل/دارو از PDF تا ۶ صفحه و کالری‌شماری علمی Compendium MET و USDA) را در ۳ جمله انگیزشی خلاصه کن.")
                                 }
                             )
                             Beveled3DButton(
-                                text = "پیش‌بینی نسخه ۹",
+                                text = "پیش‌بینی نسخه ۱۰",
                                 icon = Icons.Default.NewReleases,
                                 containerColor = SkyBluePrimary,
                                 modifier = Modifier.weight(1f),
                                 testTag = "ai_next_version_button",
                                 onClick = {
-                                    vm.askAi("بر اساس قابلیت‌های نسخه ۸ باشگاه چی، ۳ قابلیت هیجان‌انگیز برای نسخه ۹ آینده این اپ بدنسازی پیشنهاد بده.")
+                                    vm.askAi("بر اساس قابلیت‌های نسخه ۹ باشگاه چی، ۳ قابلیت هیجان‌انگیز برای نسخه ۱۰ آینده این اپ بدنسازی پیشنهاد بده.")
                                 }
                             )
                         }

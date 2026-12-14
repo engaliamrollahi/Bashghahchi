@@ -171,7 +171,7 @@ class GymViewModel(
     private val _vpnStatus = MutableStateFlow<VpnConnectivityStatus?>(null)
     val vpnStatus: StateFlow<VpnConnectivityStatus?> = _vpnStatus.asStateFlow()
 
-    private val _latestGitHubTag = MutableStateFlow("v8")
+    private val _latestGitHubTag = MutableStateFlow("v9")
     val latestGitHubTag: StateFlow<String> = _latestGitHubTag.asStateFlow()
 
     private val _toastMessage = MutableStateFlow<String?>(null)
@@ -1134,7 +1134,7 @@ class GymViewModel(
         val attendance = (attendanceState.value as? UiState.Success)?.data.orEmpty()
         val supplements = supplementsState.value
         val report = buildString {
-            appendLine("=== BashgahChi Backup v8 ===")
+            appendLine("=== BashgahChi Backup v9 ===")
             appendLine("Athlete: ${s.displayName} | Level: ${s.level} | XP: ${s.xp} | Coins: ${s.coins}")
             appendLine("Workouts (${workouts.size}):")
             workouts.forEach { appendLine("- [${if (it.completed) "DONE" else "TODO"}] ${it.title} (${it.dayLabel})") }

@@ -8,7 +8,10 @@
 -keep @androidx.annotation.Keep class * { *; }
 -keep class com.example.data.model.** { *; }
 -keep class com.google.firebase.appcheck.** { *; }
+-keep class com.google.firebase.appcheck.interop.** { *; }
 -keep class com.google.android.recaptcha.** { *; }
+-keep class com.google.android.gms.recaptchabase.** { *; }
 -keep class com.google.firebase.ai.** { *; }
+-keep class com.google.firebase.components.** { *; }
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
