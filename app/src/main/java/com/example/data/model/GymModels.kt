@@ -14,13 +14,26 @@ enum class AppLanguage(val labelFa: String, val labelEn: String, val isRtl: Bool
     EN("English", "English", false)
 }
 
-enum class MainTab(val titleFa: String, val titleCasual: String, val titleEn: String) {
-    HOME("باشگاه", "باشگاه‌مون", "Gym"),
-    DATABASE("حرکات و تغذیه", "بانک حرکت", "Database"),
-    PROFILE("پروفایل", "پروفایلم", "Profile"),
-    GUIDE("راهنما", "چطوری کار کنه؟", "Guide"),
+enum class AppDestination(val titleFa: String, val titleCasual: String, val titleEn: String) {
+    HOME("باشگاه چی", "باشگاه‌مون", "BashgahChi"),
+    WORKOUT("برنامه ورزشی", "تمرین‌ها", "Workout Plan"),
+    NUTRITION("برنامه غذایی", "رژیم و کالری", "Diet Plan"),
+    SUPPLEMENTS("مکمل و دارو", "مکمل‌ها", "Supplements"),
+    CALENDAR_HEALTH("تقویم و ساعت", "حضور و گام", "Calendar & Health"),
+    DATABASE("بانک حرکات", "آموزش و فیلم", "Exercise Bank"),
+    PROFILE("پروفایل من", "حساب و آمار", "Profile"),
+    GUIDE("راهنما و ابزارها", "چطوری کار کنه؟", "Guide & Tools"),
     SETTINGS("تنظیمات", "دم‌دستی‌ها", "Settings"),
-    ABOUT("درباره", "درباره ما", "About")
+    ABOUT("درباره و آپدیت", "درباره ما", "About & Updates")
+}
+
+enum class SettingsCategory(val titleFa: String, val subtitleFa: String, val titleEn: String, val subtitleEn: String) {
+    AI_TTS("هوش مصنوعی و گوینده", "انتخاب مدل جمینای/چت‌جی‌پی‌تی، لحن، عمق تفکر و صدای گوینده", "AI Studio & Voice Coach", "Model selection, tone, depth and TTS voice"),
+    APPEARANCE("ظاهر، تم و فونت", "۱۱ پالت رنگی، کادر سه‌بعدی، آب‌وهوای زنده و فونت دلخواه", "Appearance, Weather & Fonts", "11 palettes, 3D frames, weather and custom fonts"),
+    AUDIO("موسیقی، افکت و لرزش", "۲۱ موزیک باشگاه، ۸ پک افکت صوتی و اسلایدرهای ولوم زنده", "Music, SFX & Haptics", "21 tracks, 8 SFX packs and live volume sliders"),
+    SPEED_BATTERY("سرعت، گرافیک و باتری", "سرعت انیمیشن‌ها، حالت سه‌بعدی و ذخیره هوشمند باتری", "Speed, 3D Depth & Battery", "Animation speed, 3D depth and battery saver"),
+    LANGUAGE_ALERTS("زبان و یادآورها", "زبان سه‌حالته، ساعت یادآور تمرین و ناتیفیکشن تغذیه", "Language & Notifications", "3-mode language and daily gym/meal alerts"),
+    BACKUP_UPDATES("آپدیت تفاضلی و پشتیبان", "پچ کم‌حجم گوگل‌پلی، ارسال APK، پشتیبان و بازنشانی", "Delta Updates & Backup", "Play delta patch, APK share, backup and reset")
 }
 
 enum class CardStyle(val labelFa: String, val labelEn: String) {

@@ -65,11 +65,13 @@ import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.data.catalog.ExerciseCatalog
 import com.example.data.model.AppLanguage
+import com.example.data.model.SettingsCategory
 import com.example.data.preferences.AppSettingsState
 import com.example.system.DeltaUpdatePhase
 import com.example.system.DeltaUpdateUiState
 import com.example.ui.components.Beveled3DButton
 import com.example.ui.components.Beveled3DCard
+import com.example.ui.components.SectionTopHeader
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.EnergyOrange
 import com.example.ui.theme.GoldAccent
@@ -86,7 +88,8 @@ fun AboutScreen(
     settings: AppSettingsState,
     latestGitHubTag: String,
     deltaUpdateState: DeltaUpdateUiState,
-    aiState: AiResponseState
+    aiState: AiResponseState,
+    contentPaddingBottom: PaddingValues = PaddingValues(0.dp)
 ) {
     val context = LocalContext.current
     val isEn = settings.language == AppLanguage.EN
@@ -149,7 +152,7 @@ fun AboutScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "کدهای فعال نسخه ۹:\nnew  •  bashgah  •  gold100  •  coffee10  •  vipfit",
+                        "کدهای فعال نسخه ۱۰:\nnew  •  bashgah  •  gold100  •  coffee10  •  vipfit",
                         color = EmeraldSuccess,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -183,11 +186,11 @@ fun AboutScreen(
             title = { Text("سوالات متداول (FAQ)", color = GoldAccent, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "• خطای App Check در اسکن PDF چطور برطرف شده؟ در نسخه ۹ سیستم App Check به‌طور خودکار در محیط شبیه‌ساز از توکن دیباگ و روی گوشی‌های واقعی از تایید امنیتی reCAPTCHA Enterprise (با بازیابی خودکار پس از وصل VPN/اینترنت) استفاده می‌کند.\n" +
-                        "• تفکیک خودکار PDF و عکس چطور کار می‌کند؟ با اسکن یک فایل PDF تا ۶ صفحه (یا عکس گالری)، هوش مصنوعی تاریخ برنامه، نام، سن، وزن و قد را استخراج کرده و هم‌زمان روزهای تمرین، وعده‌های غذایی و مکمل‌ها/داروها را هرکدام در بخش اختصاصی خود ذخیره می‌کند.\n" +
-                        "• چک‌لیست و اتصال به بانک حرکات کجاست؟ کنار تک‌تک حرکات هر روز تمرین، وعده‌های غذایی و مکمل/داروها تیک چک‌لیست قرار دارد و کنار هر حرکت دکمه «فیلم» آن حرکت را مستقیماً از بانک حرکات با عکس و انیمیشن باز می‌کند.\n" +
-                        "• کالری حرکات و غذاها از کجا محاسبه می‌شود؟ کالری‌سوزی حرکات طبق جدول علمی Compendium of Physical Activities (ضریب MET × وزن ورزشکار × مدت) و کالری غذاها طبق جدول USDA FoodData Central برآورد می‌شود.\n" +
-                        "• چرا شماره نسخه برنامه با اعداد طبیعی است؟ برای سادگی و خوانایی بیشتر، نسخه‌های برنامه با اعداد طبیعی (۷، ۸، ۹...) شماره‌گذاری می‌شوند.",
+                    "• چیدمان جدید نسخه ۱۰ چطور کار می‌کند؟ با الهام از طراحی ساده بدون تب، تمام نوارهای تب پایین و بالا حذف شده‌اند و همه بخش‌ها از صفحه اصلی مرتب قابل دسترسی هستند؛ بالای هر بخش نیز دکمه چرخ‌دنده (⚙) برای تنظیمات اختصاصی همان بخش قرار دارد.\n" +
+                        "• خطای App Check در اسکن PDF چطور برطرف شده؟ سیستم App Check در محیط شبیه‌ساز از توکن دیباگ و روی گوشی‌های واقعی از تایید امنیتی reCAPTCHA Enterprise (با بازیابی خودکار پس از وصل VPN/اینترنت) استفاده می‌کند.\n" +
+                        "• تفکیک خودکار PDF و عکس چطور کار می‌کند؟ هوش مصنوعی تاریخ برنامه، نام، سن، وزن و قد را استخراج کرده و هم‌زمان روزهای تمرین، وعده‌های غذایی و مکمل‌ها/داروها را هرکدام در بخش اختصاصی خود ذخیره می‌کند.\n" +
+                        "• کالری حرکات و غذاها از کجا محاسبه می‌شود؟ کالری‌سوزی حرکات طبق جدول علمی Compendium of Physical Activities (ضریب MET × وزن × مدت) و کالری غذاها طبق جدول USDA FoodData Central برآورد می‌شود.\n" +
+                        "• چرا شماره نسخه برنامه با اعداد طبیعی است؟ برای سادگی و خوانایی بیشتر، نسخه‌های برنامه با اعداد طبیعی (۸، ۹، ۱۰...) شماره‌گذاری می‌شوند.",
                     color = Color.White,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -203,9 +206,24 @@ fun AboutScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            end = 12.dp,
+            top = 10.dp,
+            bottom = contentPaddingBottom.calculateBottomPadding() + 20.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            SectionTopHeader(
+                title = if (isEn) "About & Delta Updates" else "درباره ما و آپدیت تفاضلی",
+                subtitle = if (isEn) "Version ${BuildConfig.VERSION_NAME} • No-tabs organized menu" else "نسخه ${BuildConfig.VERSION_NAME} • منوی یکپارچه بدون تب",
+                onBack = { vm.navigateBack() },
+                onOpenSettings = { vm.openSettingsCategory(SettingsCategory.BACKUP_UPDATES) },
+                settingsContentDesc = "تنظیمات آپدیت و پشتیبان",
+                settingsTestTag = "about_settings_button"
+            )
+        }
         // 1. Developer Identity, Links, Live GitHub Tag & Rate Button
         item {
             Beveled3DCard {
@@ -499,7 +517,7 @@ fun AboutScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.History, contentDescription = null, tint = GoldAccent)
                         Spacer(Modifier.width(8.dp))
-                        Text("تغییرات ۱۰گانه تا نسخه ۹ و پیش‌بینی نسخه بعد", color = GoldAccent, fontWeight = FontWeight.Bold)
+                        Text("تغییرات ۱۰گانه تا نسخه ۱۰ و پیش‌بینی نسخه بعد", color = GoldAccent, fontWeight = FontWeight.Bold)
                     }
                     Icon(if (expandChangelog) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = GoldAccent)
                 }
@@ -520,17 +538,17 @@ fun AboutScreen(
                                 modifier = Modifier.weight(1f),
                                 testTag = "ai_changelog_summary_button",
                                 onClick = {
-                                    vm.askAi("تغییرات نسخه ۹ اپلیکیشن باشگاه چی (رفع کامل خطای توکن App Check روی گوشی‌های واقعی و گوگل‌پلی، بازیابی خودکار توکن، استخراج تاریخ/سن/وزن/قد، تفکیک خودکار حرکات ورزشی و تغذیه و مکمل/دارو از PDF تا ۶ صفحه و کالری‌شماری علمی Compendium MET و USDA) را در ۳ جمله انگیزشی خلاصه کن.")
+                                    vm.askAi("تغییرات نسخه ۱۰ اپلیکیشن باشگاه چی (حذف کامل نوار تب‌ها، منوی اصلی یکپارچه و مرتب، قرارگیری تنظیمات اختصاصی داخل هر بخش، حفظ تفکیک هوشمند PDF و عکس و پایداری App Check روی گوشی‌های واقعی) را در ۳ جمله انگیزشی خلاصه کن.")
                                 }
                             )
                             Beveled3DButton(
-                                text = "پیش‌بینی نسخه ۱۰",
+                                text = "پیش‌بینی نسخه ۱۱",
                                 icon = Icons.Default.NewReleases,
                                 containerColor = SkyBluePrimary,
                                 modifier = Modifier.weight(1f),
                                 testTag = "ai_next_version_button",
                                 onClick = {
-                                    vm.askAi("بر اساس قابلیت‌های نسخه ۹ باشگاه چی، ۳ قابلیت هیجان‌انگیز برای نسخه ۱۰ آینده این اپ بدنسازی پیشنهاد بده.")
+                                    vm.askAi("بر اساس قابلیت‌های نسخه ۱۰ باشگاه چی، ۳ قابلیت هیجان‌انگیز برای نسخه ۱۱ آینده این اپ بدنسازی پیشنهاد بده.")
                                 }
                             )
                         }

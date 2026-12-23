@@ -79,11 +79,12 @@ import com.example.data.catalog.ExerciseCatalog
 import com.example.data.model.AiProvider
 import com.example.data.model.AiTone
 import com.example.data.model.AnimationLevel
+import com.example.data.model.AppDestination
 import com.example.data.model.AppLanguage
 import com.example.data.model.AppSpeedLevel
 import com.example.data.model.CardStyle
-import com.example.data.model.MainTab
 import com.example.data.model.MusicGenre
+import com.example.data.model.SettingsCategory
 import com.example.data.model.SfxPack
 import com.example.data.model.ThemeModeOption
 import com.example.data.model.ThinkingDepth
@@ -98,6 +99,7 @@ import com.example.system.GymNotificationHelper
 import com.example.system.SoundAndTtsEngine
 import com.example.ui.components.Beveled3DButton
 import com.example.ui.components.Beveled3DCard
+import com.example.ui.components.SectionTopHeader
 import com.example.ui.theme.AppFontOption
 import com.example.ui.theme.AppPalettes
 import com.example.ui.theme.EmeraldSuccess
@@ -110,31 +112,22 @@ import com.example.util.toLocalizedString
 import com.example.viewmodel.GymViewModel
 import kotlin.math.roundToInt
 
-private enum class SettingsFilter(val labelFa: String, val labelEn: String) {
-    ALL("همه", "All"),
-    AI("هوش مصنوعی", "AI Studio"),
-    APPEARANCE("ظاهر و فونت", "Appearance"),
-    AUDIO("صدا و لرزش", "Audio & SFX"),
-    SPEED("سرعت و باتری", "Speed & Power"),
-    RULES_LANG("قوانین و زبان", "Language & Alerts"),
-    SHARE_RESET("اشتراک و بازنشانی", "Share & Reset")
-}
-
 @Composable
 fun SettingsScreen(
     vm: GymViewModel,
     settings: AppSettingsState,
+    activeCategory: SettingsCategory?,
     vpnStatus: VpnConnectivityStatus?,
-    deltaUpdateState: DeltaUpdateUiState
+    deltaUpdateState: DeltaUpdateUiState,
+    contentPaddingBottom: PaddingValues = PaddingValues(0.dp)
 ) {
     val context = LocalContext.current
     val isEn = settings.language == AppLanguage.EN
 
-    var activeFilter by remember { mutableStateOf(SettingsFilter.ALL) }
     var expandAi by remember { mutableStateOf(true) }
     var expandAppearance by remember { mutableStateOf(true) }
     var expandAudio by remember { mutableStateOf(true) }
-    var expandSpeed by remember { mutableStateOf(false) }
+    var expandSpeed by remember { mutableStateOf(true) }
     var expandLang by remember { mutableStateOf(true) }
     var expandShare by remember { mutableStateOf(true) }
     var showResetConfirm by remember { mutableStateOf(false) }
@@ -195,9 +188,32 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            end = 12.dp,
+            top = 10.dp,
+            bottom = contentPaddingBottom.calculateBottomPadding() + 20.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        item {
+            val hdrTitle = if (activeCategory == null) {
+                if (isEn) "Organized Settings" else "تنظیمات بخش‌بندی‌شده"
+            } else {
+                if (isEn) activeCategory.titleEn else activeCategory.titleFa
+            }
+            val hdrSub = if (activeCategory == null) {
+                if (isEn) "Version ${BuildConfig.VERSION_NAME} • Choose a section" else "نسخه ${BuildConfig.VERSION_NAME} • هر تنظیم داخل بخش خودش"
+            } else {
+                if (isEn) activeCategory.subtitleEn else activeCategory.subtitleFa
+            }
+            SectionTopHeader(
+                title = hdrTitle,
+                subtitle = hdrSub,
+                onBack = { vm.navigateBack() }
+            )
+        }
+
         // Live Status Summary Header
         item {
             Beveled3DCard {
@@ -210,8 +226,8 @@ fun SettingsScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "${if (isEn) "Version" else "نسخه"}: ${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE})  •  " +
+                        "${if (isEn) "Layout" else "چیدمان"}: ${if (isEn) "Single Hub (No Tabs)" else "منوی اصلی بدون تب"}  •  " +
                         "${if (isEn) "App Check" else "امنیت AI"}: ${getActiveAppCheckProviderLabel()}  •  " +
-                        "${if (isEn) "Scanner" else "اسکنر"}: PDF/Photo Split (6P • Auto-Meta)  •  " +
                         "${if (isEn) "Account" else "حساب"}: ${if (vm.isSignedIn) (if (isEn) "Google Cloud" else "گوگل متصل") else (if (isEn) "Offline Mode" else "آفلاین بدون ورود")}  •  " +
                         "${if (isEn) "AI" else "موتور"}: ${if (settings.aiProvider == AiProvider.GEMINI) settings.geminiModelName else settings.openAiModelName}",
                     color = Color.White.copy(alpha = 0.9f),
@@ -220,22 +236,59 @@ fun SettingsScreen(
             }
         }
 
-        // 7 Category Filter Chips
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(SettingsFilter.entries) { filter ->
-                    FilterChip(
-                        selected = activeFilter == filter,
-                        onClick = { activeFilter = filter; vm.playTap() },
-                        label = { Text(if (isEn) filter.labelEn else filter.labelFa, fontSize = 11.sp) },
-                        modifier = Modifier.testTag("settings_filter_${filter.name.lowercase()}")
-                    )
+        // Organized Settings Category Menu (No Horizontal Tabs!)
+        if (activeCategory == null) {
+            items(SettingsCategory.entries) { category ->
+                val (catIcon, catTint) = when (category) {
+                    SettingsCategory.AI_TTS -> Icons.Default.AutoAwesome to GoldAccent
+                    SettingsCategory.APPEARANCE -> Icons.Default.Palette to Color(0xFF4FC3F7)
+                    SettingsCategory.AUDIO -> Icons.Default.MusicNote to EmeraldSuccess
+                    SettingsCategory.SPEED_BATTERY -> Icons.Default.Speed to EnergyOrange
+                    SettingsCategory.LANGUAGE_ALERTS -> Icons.Default.Language to Color(0xFFCE93D8)
+                    SettingsCategory.BACKUP_UPDATES -> Icons.Default.SystemUpdate to Color(0xFFFF8A65)
+                }
+                Beveled3DCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_menu_${category.name.lowercase()}"),
+                    onClick = { vm.openSettingsCategory(category) }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(catTint.copy(alpha = 0.2f))
+                                .border(1.dp, catTint.copy(alpha = 0.55f), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(catIcon, contentDescription = null, tint = catTint, modifier = Modifier.size(22.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isEn) category.titleEn else category.titleFa,
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isEn) category.subtitleEn else category.subtitleFa,
+                                color = Color.White.copy(alpha = 0.78f),
+                                fontSize = 11.sp
+                            )
+                        }
+                        Icon(Icons.Default.ExpandMore, contentDescription = "باز کردن", tint = GoldAccent)
+                    }
                 }
             }
         }
 
         // Section 1: Dual AI Studio & Built-in TTS
-        if (activeFilter == SettingsFilter.ALL || activeFilter == SettingsFilter.AI) {
+        if (activeCategory == SettingsCategory.AI_TTS) {
             item {
                 AccordionSettingsCard(
                     title = if (isEn) "Dual AI Studio & Voice Coach (TTS)" else "استودیو هوش مصنوعی دوگانه و گوینده داخلی",
@@ -419,7 +472,7 @@ fun SettingsScreen(
         }
 
         // Section 2: Appearance, 11 Palettes, 5 Card Styles, 6 Weather & 6 Fonts + Custom .ttf/.otf
-        if (activeFilter == SettingsFilter.ALL || activeFilter == SettingsFilter.APPEARANCE) {
+        if (activeCategory == SettingsCategory.APPEARANCE) {
             item {
                 AccordionSettingsCard(
                     title = if (isEn) "Appearance, 3D Styles, Weather & Fonts" else "استودیو ظاهر، کادر سه‌بعدی، آب‌وهوا و فونت",
@@ -543,7 +596,7 @@ fun SettingsScreen(
         }
 
         // Section 3: Audio, 21 Tracks in 5 Genres, 8 SFX Packs, Live 0-100% Sliders (never hidden!), Mute/Unmute & Haptics
-        if (activeFilter == SettingsFilter.ALL || activeFilter == SettingsFilter.AUDIO) {
+        if (activeCategory == SettingsCategory.AUDIO) {
             item {
                 AccordionSettingsCard(
                     title = if (isEn) "Sound, 21 Music Tracks, 8 SFX Packs & Haptics" else "موتور صوتی، ۲۱ موزیک، ۸ پک افکت و لرزش",
@@ -663,7 +716,7 @@ fun SettingsScreen(
         }
 
         // Section 4: Speed, Battery & 3D Graphics Toggle
-        if (activeFilter == SettingsFilter.ALL || activeFilter == SettingsFilter.SPEED) {
+        if (activeCategory == SettingsCategory.SPEED_BATTERY) {
             item {
                 AccordionSettingsCard(
                     title = if (isEn) "Speed, 3D Depth, Motion & Battery Saver" else "سرعت اجرا، حالت سه‌بعدی و صرفه‌جویی باتری",
@@ -712,7 +765,7 @@ fun SettingsScreen(
         }
 
         // Section 5: 3-Mode Language & Notifications
-        if (activeFilter == SettingsFilter.ALL || activeFilter == SettingsFilter.RULES_LANG) {
+        if (activeCategory == SettingsCategory.LANGUAGE_ALERTS) {
             item {
                 AccordionSettingsCard(
                     title = if (isEn) "3-Mode Language & Daily Notifications" else "زبان سه‌حالته و یادآورهای هوشمند",
@@ -789,7 +842,7 @@ fun SettingsScreen(
         }
 
         // Section 6: Delta Updates, Backup, Share & Reset
-        if (activeFilter == SettingsFilter.ALL || activeFilter == SettingsFilter.SHARE_RESET) {
+        if (activeCategory == SettingsCategory.BACKUP_UPDATES) {
             item {
                 AccordionSettingsCard(
                     title = if (isEn) "Delta Updates, Backup, Quick Share & Reset" else "آپدیت کم‌حجم تفاضلی، پشتیبان و بازنشانی",
@@ -869,7 +922,7 @@ fun SettingsScreen(
                             containerColor = QuizBluePrimary,
                             modifier = Modifier.weight(1f),
                             testTag = "settings_open_profile_sync_button",
-                            onClick = { vm.selectTab(MainTab.PROFILE) }
+                            onClick = { vm.navigateTo(AppDestination.PROFILE) }
                         )
                         Beveled3DButton(
                             text = if (isEn) "Export & Share Backup" else "خروجی پشتیبان",

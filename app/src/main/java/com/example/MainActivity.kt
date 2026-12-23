@@ -17,10 +17,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Scaffold
@@ -43,7 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.model.AnimationLevel
-import com.example.data.model.MainTab
+import com.example.data.model.AppDestination
 import com.example.data.model.ThemeModeOption
 import com.example.data.preferences.AppPreferencesRepository
 import com.example.data.remote.DualAiRepository
@@ -52,9 +53,7 @@ import com.example.firebase.configureAppCheck
 import com.example.system.GymNotificationHelper
 import com.example.system.HealthAndPdfManager
 import com.example.system.SoundAndTtsEngine
-import com.example.ui.components.Bottom3DNavBar
 import com.example.ui.components.LiveWeatherBackdrop
-import com.example.ui.components.Side3DNavRail
 import com.example.ui.components.TopHudBar
 import com.example.ui.components.VictoryConfettiOverlay
 import com.example.ui.screens.AboutScreen
@@ -64,6 +63,7 @@ import com.example.ui.screens.DatabaseScreen
 import com.example.ui.screens.GuideScreen
 import com.example.ui.screens.HeartShopDialog
 import com.example.ui.screens.HomeGymScreen
+import com.example.ui.screens.MainMenuHubScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.BashgahChiTheme
@@ -139,7 +139,8 @@ private fun BashgahChiRoot() {
 @Composable
 private fun BashgahChiAuthenticatedShell(vm: GymViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
-    val selectedTab by vm.selectedTab.collectAsStateWithLifecycle()
+    val currentDestination by vm.currentDestination.collectAsStateWithLifecycle()
+    val activeSettingsCategory by vm.activeSettingsCategory.collectAsStateWithLifecycle()
     val workoutsState by vm.workoutsState.collectAsStateWithLifecycle()
     val mealsState by vm.mealsState.collectAsStateWithLifecycle()
     val attendanceState by vm.attendanceState.collectAsStateWithLifecycle()
@@ -169,8 +170,8 @@ private fun BashgahChiAuthenticatedShell(vm: GymViewModel) {
         }
     }
 
-    BackHandler(enabled = selectedTab != MainTab.HOME) {
-        vm.selectTab(MainTab.HOME)
+    BackHandler(enabled = currentDestination != AppDestination.HOME) {
+        vm.navigateBack()
     }
 
     val isDark = when (settings.themeMode) {
@@ -219,7 +220,7 @@ private fun BashgahChiAuthenticatedShell(vm: GymViewModel) {
         )
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isWideScreen = maxWidth >= 600.dp
+            val navBarPadding = WindowInsets.navigationBars.asPaddingValues()
 
             LiveWeatherBackdrop(
                 weatherTheme = settings.weatherTheme,
@@ -230,7 +231,12 @@ private fun BashgahChiAuthenticatedShell(vm: GymViewModel) {
             Scaffold(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                snackbarHost = {
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.padding(bottom = navBarPadding.calculateBottomPadding())
+                    )
+                },
                 topBar = {
                     TopHudBar(
                         coins = settings.coins,
@@ -244,104 +250,103 @@ private fun BashgahChiAuthenticatedShell(vm: GymViewModel) {
                         onHeartsClick = { vm.playTap(); showHeartsDialog = true },
                         onCoffeeClick = { vm.playTap(); showCoffeeDialog = true }
                     )
-                },
-                bottomBar = {
-                    if (!isWideScreen) {
-                        Bottom3DNavBar(
-                            selectedTab = selectedTab,
-                            language = settings.language,
-                            onSelect = { vm.selectTab(it) }
-                        )
-                    }
                 }
             ) { innerPadding ->
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.TopCenter
                 ) {
-                    if (isWideScreen) {
-                        Side3DNavRail(
-                            selectedTab = selectedTab,
-                            language = settings.language,
-                            onSelect = { vm.selectTab(it) }
-                        )
-                    }
-
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        contentAlignment = Alignment.TopCenter
+                            .fillMaxSize()
+                            .widthIn(max = 760.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .widthIn(max = 760.dp)
-                        ) {
-                            val animDuration = if (settings.animationLevel == AnimationLevel.OFF) 0
-                            else (280 * settings.speedLevel.multiplier).toInt().coerceAtLeast(80)
+                        val animDuration = if (settings.animationLevel == AnimationLevel.OFF) 0
+                        else (260 * settings.speedLevel.multiplier).toInt().coerceAtLeast(80)
 
-                            AnimatedContent(
-                                targetState = selectedTab,
-                                transitionSpec = {
-                                    if (animDuration == 0) {
-                                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                                    } else {
-                                        val forward = targetState.ordinal >= initialState.ordinal
-                                        val inSlide = slideInHorizontally(tween(animDuration)) { w -> if (forward) w / 3 else -w / 3 }
-                                        val outSlide = slideOutHorizontally(tween(animDuration)) { w -> if (forward) -w / 3 else w / 3 }
-                                        (inSlide + fadeIn(tween(animDuration))) togetherWith (outSlide + fadeOut(tween(animDuration)))
-                                    }
-                                },
-                                label = "tabTransition"
-                            ) { tab ->
-                                when (tab) {
-                                    MainTab.HOME -> HomeGymScreen(
-                                        vm = vm,
-                                        settings = settings,
-                                        workoutsState = workoutsState,
-                                        mealsState = mealsState,
-                                        attendanceState = attendanceState,
-                                        supplements = supplementsState,
-                                        liveSteps = liveSteps,
-                                        healthApps = healthApps,
-                                        aiState = aiState,
-                                        restSeconds = restSeconds,
-                                        restRunning = restRunning
-                                    )
-                                    MainTab.DATABASE -> DatabaseScreen(
-                                        vm = vm,
-                                        settings = settings,
-                                        aiState = aiState
-                                    )
-                                    MainTab.PROFILE -> ProfileScreen(
-                                        vm = vm,
-                                        settings = settings,
-                                        workoutsState = workoutsState,
-                                        mealsState = mealsState,
-                                        attendanceState = attendanceState,
-                                        aiState = aiState
-                                    )
-                                    MainTab.GUIDE -> GuideScreen(
-                                        vm = vm,
-                                        settings = settings,
-                                        aiState = aiState
-                                    )
-                                    MainTab.SETTINGS -> SettingsScreen(
-                                        vm = vm,
-                                        settings = settings,
-                                        vpnStatus = vpnStatus,
-                                        deltaUpdateState = deltaUpdateState
-                                    )
-                                    MainTab.ABOUT -> AboutScreen(
-                                        vm = vm,
-                                        settings = settings,
-                                        latestGitHubTag = latestGitHubTag,
-                                        deltaUpdateState = deltaUpdateState,
-                                        aiState = aiState
-                                    )
+                        AnimatedContent(
+                            targetState = currentDestination,
+                            transitionSpec = {
+                                if (animDuration == 0) {
+                                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                                } else {
+                                    val forward = targetState.ordinal >= initialState.ordinal
+                                    val inSlide = slideInHorizontally(tween(animDuration)) { w -> if (forward) w / 4 else -w / 4 }
+                                    val outSlide = slideOutHorizontally(tween(animDuration)) { w -> if (forward) -w / 4 else w / 4 }
+                                    (inSlide + fadeIn(tween(animDuration))) togetherWith (outSlide + fadeOut(tween(animDuration)))
                                 }
+                            },
+                            label = "screenTransition"
+                        ) { dest ->
+                            val bottomPad = PaddingValues(bottom = navBarPadding.calculateBottomPadding())
+                            when (dest) {
+                                AppDestination.HOME -> MainMenuHubScreen(
+                                    vm = vm,
+                                    settings = settings,
+                                    workoutsState = workoutsState,
+                                    mealsState = mealsState,
+                                    attendanceState = attendanceState,
+                                    supplements = supplementsState,
+                                    liveSteps = liveSteps,
+                                    contentPaddingBottom = bottomPad
+                                )
+                                AppDestination.WORKOUT,
+                                AppDestination.NUTRITION,
+                                AppDestination.SUPPLEMENTS,
+                                AppDestination.CALENDAR_HEALTH -> HomeGymScreen(
+                                    vm = vm,
+                                    focusedSection = dest,
+                                    settings = settings,
+                                    workoutsState = workoutsState,
+                                    mealsState = mealsState,
+                                    attendanceState = attendanceState,
+                                    supplements = supplementsState,
+                                    liveSteps = liveSteps,
+                                    healthApps = healthApps,
+                                    aiState = aiState,
+                                    restSeconds = restSeconds,
+                                    restRunning = restRunning,
+                                    contentPaddingBottom = bottomPad
+                                )
+                                AppDestination.DATABASE -> DatabaseScreen(
+                                    vm = vm,
+                                    settings = settings,
+                                    aiState = aiState,
+                                    contentPaddingBottom = bottomPad
+                                )
+                                AppDestination.PROFILE -> ProfileScreen(
+                                    vm = vm,
+                                    settings = settings,
+                                    workoutsState = workoutsState,
+                                    mealsState = mealsState,
+                                    attendanceState = attendanceState,
+                                    aiState = aiState,
+                                    contentPaddingBottom = bottomPad
+                                )
+                                AppDestination.GUIDE -> GuideScreen(
+                                    vm = vm,
+                                    settings = settings,
+                                    aiState = aiState,
+                                    contentPaddingBottom = bottomPad
+                                )
+                                AppDestination.SETTINGS -> SettingsScreen(
+                                    vm = vm,
+                                    settings = settings,
+                                    activeCategory = activeSettingsCategory,
+                                    vpnStatus = vpnStatus,
+                                    deltaUpdateState = deltaUpdateState,
+                                    contentPaddingBottom = bottomPad
+                                )
+                                AppDestination.ABOUT -> AboutScreen(
+                                    vm = vm,
+                                    settings = settings,
+                                    latestGitHubTag = latestGitHubTag,
+                                    deltaUpdateState = deltaUpdateState,
+                                    aiState = aiState,
+                                    contentPaddingBottom = bottomPad
+                                )
                             }
                         }
                     }

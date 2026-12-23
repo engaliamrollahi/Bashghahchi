@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Coffee
@@ -52,8 +53,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -83,7 +82,6 @@ import com.example.R
 import com.example.data.model.AnimationLevel
 import com.example.data.model.AppLanguage
 import com.example.data.model.CardStyle
-import com.example.data.model.MainTab
 import com.example.data.model.WeatherTheme
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.EnergyOrange
@@ -586,114 +584,71 @@ private fun HudChipWithPlus(
 }
 
 @Composable
-fun Bottom3DNavBar(
-    selectedTab: MainTab,
-    language: AppLanguage,
-    onSelect: (MainTab) -> Unit,
+fun SectionTopHeader(
+    title: String,
+    subtitle: String? = null,
+    onBack: () -> Unit,
+    onOpenSettings: (() -> Unit)? = null,
+    settingsContentDesc: String = "تنظیمات این بخش",
+    backTestTag: String = "section_back_button",
+    settingsTestTag: String = "section_settings_button",
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF081A33).copy(alpha = 0.96f),
-        border = BorderStroke(1.2.dp, QuizBlueLight.copy(alpha = 0.45f)),
-        shadowElevation = 10.dp
-    ) {
+    Beveled3DCard(modifier = modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            MainTab.entries.forEach { tab ->
-                val selected = tab == selectedTab
-                val (icon, tint) = tabIconAndColor(tab)
-                val label = when (language) {
-                    AppLanguage.FA_FORMAL -> tab.titleFa
-                    AppLanguage.FA_CASUAL -> tab.titleCasual
-                    AppLanguage.EN -> tab.titleEn
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (selected) Brush.verticalGradient(listOf(tint.copy(alpha = 0.35f), tint.copy(alpha = 0.14f)))
-                            else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-                        )
-                        .border(
-                            width = if (selected) 1.dp else 0.dp,
-                            color = if (selected) tint.copy(alpha = 0.7f) else Color.Transparent,
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                        .clickable { onSelect(tab) }
-                        .testTag("nav_${tab.name.lowercase()}")
-                        .padding(vertical = 5.dp, horizontal = 2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = if (selected) tint else Color.White.copy(alpha = 0.72f),
-                        modifier = Modifier.size(if (selected) 23.dp else 20.dp)
-                    )
-                    Spacer(Modifier.height(2.dp))
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .testTag(backTestTag)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "بازگشت",
+                    tint = GoldAccent
+                )
+            }
+            Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                Text(
+                    text = title,
+                    color = GoldAccent,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!subtitle.isNullOrBlank()) {
                     Text(
-                        text = label,
-                        color = if (selected) Color.White else Color.White.copy(alpha = 0.72f),
-                        fontSize = 9.5.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        text = subtitle,
+                        color = Color.White.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-fun Side3DNavRail(
-    selectedTab: MainTab,
-    language: AppLanguage,
-    onSelect: (MainTab) -> Unit
-) {
-    NavigationRail(
-        containerColor = Color(0xFF081A33).copy(alpha = 0.96f),
-        contentColor = Color.White
-    ) {
-        Spacer(Modifier.height(12.dp))
-        MainTab.entries.forEach { tab ->
-            val selected = tab == selectedTab
-            val (icon, tint) = tabIconAndColor(tab)
-            val label = when (language) {
-                AppLanguage.FA_FORMAL -> tab.titleFa
-                AppLanguage.FA_CASUAL -> tab.titleCasual
-                AppLanguage.EN -> tab.titleEn
+            if (onOpenSettings != null) {
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(GoldAccent.copy(alpha = 0.18f))
+                        .testTag(settingsTestTag)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = settingsContentDesc,
+                        tint = GoldAccent
+                    )
+                }
             }
-            NavigationRailItem(
-                selected = selected,
-                onClick = { onSelect(tab) },
-                icon = { Icon(icon, contentDescription = label, tint = if (selected) tint else Color.White.copy(alpha = 0.7f)) },
-                label = { Text(label, fontSize = 10.sp, maxLines = 1) },
-                modifier = Modifier.testTag("rail_${tab.name.lowercase()}")
-            )
         }
     }
-}
-
-private fun tabIconAndColor(tab: MainTab): Pair<ImageVector, Color> = when (tab) {
-    MainTab.HOME -> Icons.Default.FitnessCenter to GoldAccent
-    MainTab.DATABASE -> Icons.Default.Restaurant to Color(0xFF4FC3F7)
-    MainTab.PROFILE -> Icons.Default.Person to Color(0xFF69F0AE)
-    MainTab.GUIDE -> Icons.Default.MenuBook to Color(0xFFFFB74D)
-    MainTab.SETTINGS -> Icons.Default.Settings to Color(0xFFCE93D8)
-    MainTab.ABOUT -> Icons.Default.Info to Color(0xFFFF8A65)
 }
 
 @Composable

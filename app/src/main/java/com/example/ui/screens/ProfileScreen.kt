@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -46,7 +47,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -76,11 +79,13 @@ import com.example.data.model.AthleteGender
 import com.example.data.model.AttendanceLogDoc
 import com.example.data.model.FitnessGoal
 import com.example.data.model.MealLogDoc
+import com.example.data.model.SettingsCategory
 import com.example.data.model.UiState
 import com.example.data.model.WorkoutPlanDoc
 import com.example.data.preferences.AppSettingsState
 import com.example.ui.components.Beveled3DButton
 import com.example.ui.components.Beveled3DCard
+import com.example.ui.components.SectionTopHeader
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldAccent
 import com.example.ui.theme.HeartCrimson
@@ -101,7 +106,8 @@ fun ProfileScreen(
     workoutsState: UiState<List<WorkoutPlanDoc>>,
     mealsState: UiState<List<MealLogDoc>>,
     attendanceState: UiState<List<AttendanceLogDoc>>,
-    aiState: AiResponseState
+    aiState: AiResponseState,
+    contentPaddingBottom: PaddingValues = PaddingValues(0.dp)
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -121,6 +127,7 @@ fun ProfileScreen(
 
     var avatarGenreFilter by remember { mutableStateOf("اکشن / Action") }
     var showAllAchievements by remember { mutableStateOf(false) }
+    var showProfileSettings by remember { mutableStateOf(false) }
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
 
@@ -156,9 +163,24 @@ fun ProfileScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            end = 12.dp,
+            top = 10.dp,
+            bottom = contentPaddingBottom.calculateBottomPadding() + 20.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            SectionTopHeader(
+                title = if (isEn) "Profile & Google Cloud" else "پروفایل ورزشکار و حساب گوگل",
+                subtitle = if (vm.isSignedIn) (vm.googleEmail ?: "حساب گوگل متصل") else (if (isEn) "Offline mode • Optional sync" else "حالت آفلاین • همگام‌سازی اختیاری"),
+                onBack = { vm.navigateBack() },
+                onOpenSettings = { vm.playTap(); showProfileSettings = true },
+                settingsContentDesc = "تنظیمات زبان و پشتیبان پروفایل",
+                settingsTestTag = "profile_settings_button"
+            )
+        }
         // 1. Compact Athlete Header
         item {
             Beveled3DCard {
@@ -721,5 +743,48 @@ fun ProfileScreen(
                 )
             }
         }
+    }
+
+    if (showProfileSettings) {
+        AlertDialog(
+            onDismissRequest = { showProfileSettings = false },
+            containerColor = Color(0xFF0B2545),
+            title = { Text(if (isEn) "Profile & Language Settings" else "تنظیمات پروفایل و زبان", color = GoldAccent, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (isEn) "App Language (Instant Switch)" else "زبان و لحن برنامه (تغییر آنی)", color = GoldAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(AppLanguage.entries) { lang ->
+                            FilterChip(
+                                selected = settings.language == lang,
+                                onClick = { vm.setLanguage(lang); vm.playTap() },
+                                label = { Text(if (isEn) lang.labelEn else lang.labelFa, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (isEn) "Immediate delta updates" else "آپدیت فوری (به جای پس‌زمینه)", color = Color.White, fontSize = 12.sp)
+                        Switch(checked = settings.preferImmediateUpdate, onCheckedChange = { vm.setPreferImmediateUpdate(it) })
+                    }
+                    Beveled3DButton(
+                        text = if (isEn) "Export & Share Backup" else "خروجی پشتیبان اطلاعات",
+                        containerColor = EmeraldSuccess,
+                        contentColor = Color(0xFF042212),
+                        onClick = { vm.exportBackupAndShare() }
+                    )
+                    Beveled3DButton(
+                        text = if (isEn) "All Language & Alert Settings" else "تنظیمات کامل زبان و یادآورها",
+                        containerColor = QuizBluePrimary,
+                        onClick = {
+                            showProfileSettings = false
+                            vm.openSettingsCategory(SettingsCategory.LANGUAGE_ALERTS)
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showProfileSettings = false }) { Text(if (isEn) "Done" else "بستن", color = GoldAccent, fontWeight = FontWeight.Bold) }
+            }
+        )
     }
 }

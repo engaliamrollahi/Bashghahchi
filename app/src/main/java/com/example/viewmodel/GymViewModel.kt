@@ -16,9 +16,10 @@ import com.example.data.model.AppSpeedLevel
 import com.example.data.model.AthleteGender
 import com.example.data.model.AttendanceLogDoc
 import com.example.data.model.CardStyle
+import com.example.data.model.AppDestination
 import com.example.data.model.FitnessGoal
-import com.example.data.model.MainTab
 import com.example.data.model.MealLogDoc
+import com.example.data.model.SettingsCategory
 import com.example.data.model.MusicGenre
 import com.example.data.model.ScannedProgramBundle
 import com.example.data.model.ScannedProgramMetadata
@@ -147,8 +148,11 @@ class GymViewModel(
     val checkedMealIdsState: StateFlow<Set<String>> = prefsRepo.checkedMealIdsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptySet())
 
-    private val _selectedTab = MutableStateFlow(MainTab.HOME)
-    val selectedTab: StateFlow<MainTab> = _selectedTab.asStateFlow()
+    private val _currentDestination = MutableStateFlow(AppDestination.HOME)
+    val currentDestination: StateFlow<AppDestination> = _currentDestination.asStateFlow()
+
+    private val _activeSettingsCategory = MutableStateFlow<SettingsCategory?>(null)
+    val activeSettingsCategory: StateFlow<SettingsCategory?> = _activeSettingsCategory.asStateFlow()
 
     private val _liveSteps = MutableStateFlow(0)
     val liveSteps: StateFlow<Int> = _liveSteps.asStateFlow()
@@ -171,7 +175,7 @@ class GymViewModel(
     private val _vpnStatus = MutableStateFlow<VpnConnectivityStatus?>(null)
     val vpnStatus: StateFlow<VpnConnectivityStatus?> = _vpnStatus.asStateFlow()
 
-    private val _latestGitHubTag = MutableStateFlow("v9")
+    private val _latestGitHubTag = MutableStateFlow("v10")
     val latestGitHubTag: StateFlow<String> = _latestGitHubTag.asStateFlow()
 
     private val _toastMessage = MutableStateFlow<String?>(null)
@@ -288,9 +292,30 @@ class GymViewModel(
         }
     }
 
-    fun selectTab(tab: MainTab) {
+    fun navigateTo(destination: AppDestination) {
         playTap()
-        _selectedTab.value = tab
+        if (destination != AppDestination.SETTINGS) {
+            _activeSettingsCategory.value = null
+        }
+        _currentDestination.value = destination
+    }
+
+    fun openSettingsCategory(category: SettingsCategory?) {
+        playTap()
+        _activeSettingsCategory.value = category
+        _currentDestination.value = AppDestination.SETTINGS
+    }
+
+    fun navigateBack() {
+        playTap()
+        when {
+            _currentDestination.value == AppDestination.SETTINGS && _activeSettingsCategory.value != null -> {
+                _activeSettingsCategory.value = null
+            }
+            _currentDestination.value != AppDestination.HOME -> {
+                _currentDestination.value = AppDestination.HOME
+            }
+        }
     }
 
     fun clearToast() {
@@ -1134,7 +1159,7 @@ class GymViewModel(
         val attendance = (attendanceState.value as? UiState.Success)?.data.orEmpty()
         val supplements = supplementsState.value
         val report = buildString {
-            appendLine("=== BashgahChi Backup v9 ===")
+            appendLine("=== BashgahChi Backup v10 ===")
             appendLine("Athlete: ${s.displayName} | Level: ${s.level} | XP: ${s.xp} | Coins: ${s.coins}")
             appendLine("Workouts (${workouts.size}):")
             workouts.forEach { appendLine("- [${if (it.completed) "DONE" else "TODO"}] ${it.title} (${it.dayLabel})") }

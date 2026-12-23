@@ -586,12 +586,12 @@ class DualAiRepository(
                 .addHeader("Accept", "application/vnd.github+json")
                 .build()
             httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext "v9 (Stable)"
+                if (!resp.isSuccessful) return@withContext "v10 (Stable)"
                 val obj = JSONObject(resp.body?.string().orEmpty())
-                obj.optString("tag_name", "v9")
+                obj.optString("tag_name", "v10")
             }
         } catch (_: Exception) {
-            "v9 (Offline)"
+            "v10 (Offline)"
         }
     }
 }

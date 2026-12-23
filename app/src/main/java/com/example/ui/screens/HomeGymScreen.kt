@@ -52,6 +52,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,10 +80,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.catalog.ExerciseCatalog
 import com.example.data.catalog.ProgramCatalogMatcher
+import com.example.data.model.AppDestination
 import com.example.data.model.AppLanguage
 import com.example.data.model.AttendanceLogDoc
 import com.example.data.model.ExerciseItem
+import com.example.data.model.FitnessGoal
 import com.example.data.model.MealLogDoc
+import com.example.data.model.SettingsCategory
 import com.example.data.model.SupplementLogDoc
 import com.example.data.model.UiState
 import com.example.data.model.WorkoutPlanDoc
@@ -96,6 +102,7 @@ import com.example.ui.components.InteractiveSupplementCard
 import com.example.ui.components.InteractiveWorkoutDayCard
 import com.example.ui.components.ManualWorkoutBuilderDialog
 import com.example.ui.components.ProgramMetadataBannerCard
+import com.example.ui.components.SectionTopHeader
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.EnergyOrange
 import com.example.ui.theme.GoldAccent
@@ -108,16 +115,10 @@ import com.example.util.toLocalizedString
 import com.example.viewmodel.AiResponseState
 import com.example.viewmodel.GymViewModel
 
-private enum class HomeSubSection(val labelFa: String, val labelEn: String) {
-    WORKOUT("برنامه ورزشی", "Workout"),
-    NUTRITION("برنامه غذایی", "Diet Plan"),
-    SUPPLEMENTS("برنامه مکمل", "Supplements"),
-    CALENDAR_HEALTH("تقویم و ساعت", "Calendar & Health")
-}
-
 @Composable
 fun HomeGymScreen(
     vm: GymViewModel,
+    focusedSection: AppDestination,
     settings: AppSettingsState,
     workoutsState: UiState<List<WorkoutPlanDoc>>,
     mealsState: UiState<List<MealLogDoc>>,
@@ -127,14 +128,15 @@ fun HomeGymScreen(
     healthApps: List<HealthAppTarget>,
     aiState: AiResponseState,
     restSeconds: Int,
-    restRunning: Boolean
+    restRunning: Boolean,
+    contentPaddingBottom: PaddingValues = PaddingValues(0.dp)
 ) {
     val context = LocalContext.current
     val isEn = settings.language == AppLanguage.EN
-    var activeSection by remember { mutableStateOf(HomeSubSection.WORKOUT) }
     var showAddWorkout by remember { mutableStateOf(false) }
     var showAddMeal by remember { mutableStateOf(false) }
     var showAddSupplement by remember { mutableStateOf(false) }
+    var showSectionSettings by remember { mutableStateOf(false) }
     var selectedExerciseForMedia by remember { mutableStateOf<ExerciseItem?>(null) }
     val scannedPages by vm.pdfPages.collectAsStateWithLifecycle()
     val scannedSourceName by vm.pdfFileName.collectAsStateWithLifecycle()
@@ -173,91 +175,39 @@ fun HomeGymScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            end = 12.dp,
+            top = 10.dp,
+            bottom = contentPaddingBottom.calculateBottomPadding() + 20.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Hero Welcome Banner
+        // Focused Section Header with Back and Dedicated Per-Section Settings Button
         item {
-            Beveled3DCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_gym_hero),
-                        contentDescription = "بنر باشگاه چی",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(68.dp).clip(RoundedCornerShape(14.dp))
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        val greeting = when (settings.language) {
-                            AppLanguage.FA_FORMAL -> "سلام ${settings.displayName} عزیز، آماده تمرین امروز هستید؟"
-                            AppLanguage.FA_CASUAL -> "چطوری ${settings.displayName} قهرمان؟ امروز بریم باشگاه بترکونیم!"
-                            AppLanguage.EN -> "Hey ${settings.displayName}, ready to crush today's session?"
-                        }
-                        Text(greeting, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(4.dp))
-                        val todayJalali = JalaliCalendar.today()
-                        Text(
-                            text = if (isEn) "Today: ${todayJalali.formatSlash()} | Streak: ${settings.streakDays}d"
-                            else "امروز: ${todayJalali.formatSlash()} | استریک: ${settings.streakDays.toLocalizedString(settings.language)} روز",
-                            color = GoldAccent,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !GymNotificationHelper.hasNotificationPermission(context)) {
-                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                GymNotificationHelper.showNow(
-                                    context,
-                                    "یادآور باشگاه چی",
-                                    "وقت گرم کردن و شروع تمرین امروز رسیده! آب و مکمل فراموش نشه."
-                                )
-                            }
-                        },
-                        modifier = Modifier.testTag("quick_notify_button")
-                    ) {
-                        Icon(Icons.Default.NotificationsActive, contentDescription = "ارسال ناتیفیکشن یادآور", tint = GoldAccent)
-                    }
-                }
+            val sectionTitle = when (settings.language) {
+                AppLanguage.EN -> focusedSection.titleEn
+                AppLanguage.FA_CASUAL -> focusedSection.titleCasual
+                AppLanguage.FA_FORMAL -> focusedSection.titleFa
             }
+            val sectionSub = when (focusedSection) {
+                AppDestination.WORKOUT -> if (isEn) "PDF/Photo scan, sets checklist & rest timer" else "اسکن PDF و عکس، چک‌لیست ست‌ها و تایمر استراحت"
+                AppDestination.NUTRITION -> if (isEn) "Meals checklist, USDA calories & macros" else "وعده‌ها، کالری‌شمار USDA و ماکروها"
+                AppDestination.SUPPLEMENTS -> if (isEn) "Supplements, vitamins & daily timing" else "مکمل ورزشی، دارو/ویتامین و زمان مصرف"
+                else -> if (isEn) "Gym attendance calendar & live steps" else "تقویم شمسی حضور، گام‌شمار و ساعت هوشمند"
+            }
+            SectionTopHeader(
+                title = sectionTitle,
+                subtitle = sectionSub,
+                onBack = { vm.navigateBack() },
+                onOpenSettings = { vm.playTap(); showSectionSettings = true },
+                settingsContentDesc = "تنظیمات اختصاصی $sectionTitle",
+                settingsTestTag = "home_section_settings_button"
+            )
         }
 
-        // 4 Separated Section Switcher Chips: Workout / Diet / Supplements / Calendar & Health
-        item {
-            LazyRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(HomeSubSection.entries) { sec ->
-                    val secIcon = when (sec) {
-                        HomeSubSection.WORKOUT -> Icons.Default.FitnessCenter
-                        HomeSubSection.NUTRITION -> Icons.Default.Restaurant
-                        HomeSubSection.SUPPLEMENTS -> Icons.Default.Medication
-                        HomeSubSection.CALENDAR_HEALTH -> Icons.Default.CalendarMonth
-                    }
-                    FilterChip(
-                        selected = activeSection == sec,
-                        onClick = { vm.playTap(); activeSection = sec },
-                        leadingIcon = { Icon(secIcon, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        label = {
-                            Text(
-                                if (isEn) sec.labelEn else sec.labelFa,
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1
-                            )
-                        },
-                        modifier = Modifier.testTag("home_section_${sec.name.lowercase()}")
-                    )
-                }
-            }
-        }
-
-        when (activeSection) {
-            HomeSubSection.WORKOUT -> {
+        when (focusedSection) {
+            AppDestination.WORKOUT -> {
                 // Dedicated Realistic Workout Section Banner Card
                 item {
                     SectionHeroPhotoCard(
@@ -488,7 +438,7 @@ fun HomeGymScreen(
                 }
             }
 
-            HomeSubSection.NUTRITION -> {
+            AppDestination.NUTRITION -> {
                 val meals = (mealsState as? UiState.Success)?.data.orEmpty()
                 val todayKey = JalaliCalendar.today().formatKey()
                 val todayMeals = meals.filter { it.dateKey == todayKey || it.dateKey.isBlank() }
@@ -636,7 +586,7 @@ fun HomeGymScreen(
                 }
             }
 
-            HomeSubSection.SUPPLEMENTS -> {
+            AppDestination.SUPPLEMENTS -> {
                 val todayKey = JalaliCalendar.today().formatKey()
                 val takenCount = supplements.count { it.takenDateKey == todayKey }
 
@@ -747,7 +697,7 @@ fun HomeGymScreen(
                 }
             }
 
-            HomeSubSection.CALENDAR_HEALTH -> {
+            else -> {
                 val attendance = (attendanceState as? UiState.Success)?.data.orEmpty()
                 val checkedDates = attendance.map { it.dateKey }.toSet()
                 val today = JalaliCalendar.today()
@@ -944,6 +894,206 @@ fun HomeGymScreen(
             onDismiss = { selectedExerciseForMedia = null }
         )
     }
+
+    if (showSectionSettings) {
+        SectionSettingsDialog(
+            section = focusedSection,
+            settings = settings,
+            isEn = isEn,
+            onToggleNotifications = { enabled ->
+                vm.setNotificationSchedule(enabled, settings.workoutReminderHour, settings.workoutReminderMinute, settings.mealReminderEnabled)
+            },
+            onToggleMealReminder = { enabled ->
+                vm.setNotificationSchedule(settings.notificationsEnabled, settings.workoutReminderHour, settings.workoutReminderMinute, enabled)
+            },
+            onChangeReminderHour = { hour ->
+                vm.setNotificationSchedule(settings.notificationsEnabled, hour, settings.workoutReminderMinute, settings.mealReminderEnabled)
+            },
+            onToggleTts = { enabled -> vm.setTtsConfig(enabled = enabled) },
+            onUpdateCalorieAndGoal = { newGoal, newCalories ->
+                vm.updateProfile(
+                    displayName = settings.displayName,
+                    avatarId = settings.avatarId,
+                    gender = settings.gender,
+                    birthYear = settings.birthYear,
+                    birthMonth = settings.birthMonth,
+                    birthDay = settings.birthDay,
+                    heightCm = settings.heightCm,
+                    weightKg = settings.weightKg,
+                    goal = newGoal,
+                    calorieGoal = newCalories,
+                    photoUri = settings.customPhotoUri
+                )
+            },
+            onRequestActivitySensor = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    activityPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                }
+            },
+            onTestNotification = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !GymNotificationHelper.hasNotificationPermission(context)) {
+                    notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    GymNotificationHelper.showNow(context, "یادآور باشگاه چی", "تنظیمات یادآور این بخش با موفقیت تست شد!")
+                }
+            },
+            onExportBackup = { vm.exportBackupAndShare() },
+            onOpenFullSettingsCategory = { cat ->
+                showSectionSettings = false
+                vm.openSettingsCategory(cat)
+            },
+            onDismiss = { showSectionSettings = false }
+        )
+    }
+}
+
+@Composable
+private fun SectionSettingsDialog(
+    section: AppDestination,
+    settings: AppSettingsState,
+    isEn: Boolean,
+    onToggleNotifications: (Boolean) -> Unit,
+    onToggleMealReminder: (Boolean) -> Unit,
+    onChangeReminderHour: (Int) -> Unit,
+    onToggleTts: (Boolean) -> Unit,
+    onUpdateCalorieAndGoal: (FitnessGoal, Int) -> Unit,
+    onRequestActivitySensor: () -> Unit,
+    onTestNotification: () -> Unit,
+    onExportBackup: () -> Unit,
+    onOpenFullSettingsCategory: (SettingsCategory) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var localGoal by remember(settings.goal) { mutableStateOf(settings.goal) }
+    var localCalories by remember(settings.dailyCalorieGoal) { mutableStateOf(settings.dailyCalorieGoal.toFloat()) }
+
+    val dialogTitle = when (section) {
+        AppDestination.WORKOUT -> if (isEn) "Workout Settings" else "تنظیمات اختصاصی برنامه ورزشی"
+        AppDestination.NUTRITION -> if (isEn) "Nutrition & Calorie Settings" else "تنظیمات اختصاصی برنامه غذایی"
+        AppDestination.SUPPLEMENTS -> if (isEn) "Supplements Reminder Settings" else "تنظیمات اختصاصی مکمل و دارو"
+        else -> if (isEn) "Calendar & Sensor Settings" else "تنظیمات تقویم و ساعت هوشمند"
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFF0B2545),
+        title = { Text(dialogTitle, color = GoldAccent, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                when (section) {
+                    AppDestination.WORKOUT -> {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (isEn) "Daily workout reminder" else "یادآور روزانه تمرین", color = Color.White, fontSize = 13.sp)
+                            Switch(checked = settings.notificationsEnabled, onCheckedChange = onToggleNotifications)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (isEn) "Voice coach tips (TTS)" else "خواندن صوتی نکات حرکت", color = Color.White, fontSize = 13.sp)
+                            Switch(checked = settings.ttsEnabled, onCheckedChange = onToggleTts)
+                        }
+                        Text(
+                            if (isEn) "Reminder hour: ${settings.workoutReminderHour}:30" else "ساعت یادآور: ${settings.workoutReminderHour.toLocalizedString(settings.language)}:۳۰",
+                            color = GoldAccent,
+                            fontSize = 12.sp
+                        )
+                        Slider(
+                            value = settings.workoutReminderHour.toFloat(),
+                            onValueChange = { onChangeReminderHour(it.toInt()) },
+                            valueRange = 6f..22f,
+                            colors = SliderDefaults.colors(thumbColor = GoldAccent, activeTrackColor = GoldAccent)
+                        )
+                        Beveled3DButton(
+                            text = if (isEn) "AI & Scanner Settings" else "تنظیمات کامل هوش مصنوعی و اسکنر",
+                            icon = Icons.Default.AutoAwesome,
+                            containerColor = QuizBluePrimary,
+                            onClick = { onOpenFullSettingsCategory(SettingsCategory.AI_TTS) }
+                        )
+                    }
+                    AppDestination.NUTRITION -> {
+                        Text(if (isEn) "Fitness Goal" else "هدف بدنی و تغذیه", color = GoldAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(FitnessGoal.entries) { g ->
+                                FilterChip(
+                                    selected = localGoal == g,
+                                    onClick = { localGoal = g },
+                                    label = { Text(if (isEn) g.labelEn else g.labelFa, fontSize = 11.sp) }
+                                )
+                            }
+                        }
+                        Text(
+                            if (isEn) "Daily Calorie Goal: ${localCalories.toInt()} kcal" else "هدف کالری روزانه: ${localCalories.toInt().toLocalizedString(settings.language)} kcal",
+                            color = GoldAccent,
+                            fontSize = 12.sp
+                        )
+                        Slider(
+                            value = localCalories,
+                            onValueChange = { localCalories = it },
+                            valueRange = 1200f..4500f,
+                            colors = SliderDefaults.colors(thumbColor = EmeraldSuccess, activeTrackColor = EmeraldSuccess)
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (isEn) "Meal & water reminders" else "یادآور وعده و نوشیدن آب", color = Color.White, fontSize = 13.sp)
+                            Switch(checked = settings.mealReminderEnabled, onCheckedChange = onToggleMealReminder)
+                        }
+                        Beveled3DButton(
+                            text = if (isEn) "Save Calorie Goal" else "ذخیره هدف کالری",
+                            containerColor = EmeraldSuccess,
+                            contentColor = Color(0xFF042212),
+                            onClick = {
+                                onUpdateCalorieAndGoal(localGoal, localCalories.toInt())
+                                onDismiss()
+                            }
+                        )
+                    }
+                    AppDestination.SUPPLEMENTS -> {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (isEn) "Supplement alerts" else "یادآور مصرف مکمل و دارو", color = Color.White, fontSize = 13.sp)
+                            Switch(checked = settings.mealReminderEnabled, onCheckedChange = onToggleMealReminder)
+                        }
+                        Text(
+                            if (isEn) "Alert hour: ${settings.workoutReminderHour}:30" else "ساعت ارسال یادآور: ${settings.workoutReminderHour.toLocalizedString(settings.language)}:۳۰",
+                            color = GoldAccent,
+                            fontSize = 12.sp
+                        )
+                        Slider(
+                            value = settings.workoutReminderHour.toFloat(),
+                            onValueChange = { onChangeReminderHour(it.toInt()) },
+                            valueRange = 6f..22f,
+                            colors = SliderDefaults.colors(thumbColor = EnergyOrange, activeTrackColor = EnergyOrange)
+                        )
+                        Beveled3DButton(
+                            text = if (isEn) "Test Alert Now" else "تست ناتیفیکشن مکمل",
+                            icon = Icons.Default.NotificationsActive,
+                            containerColor = QuizBluePrimary,
+                            onClick = onTestNotification
+                        )
+                    }
+                    else -> {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (isEn) "Daily gym reminders" else "یادآور روزانه حضور در باشگاه", color = Color.White, fontSize = 13.sp)
+                            Switch(checked = settings.notificationsEnabled, onCheckedChange = onToggleNotifications)
+                        }
+                        Beveled3DButton(
+                            text = if (isEn) "Enable Step Sensor" else "فعال‌سازی مجوز گام‌شمار",
+                            icon = Icons.Default.DirectionsWalk,
+                            containerColor = QuizBluePrimary,
+                            onClick = onRequestActivitySensor
+                        )
+                        Beveled3DButton(
+                            text = if (isEn) "Export & Share Backup" else "خروجی پشتیبان و آمار",
+                            icon = Icons.Default.Share,
+                            containerColor = EmeraldSuccess,
+                            contentColor = Color(0xFF042212),
+                            onClick = onExportBackup
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(if (isEn) "Done" else "بستن", color = GoldAccent, fontWeight = FontWeight.Bold)
+            }
+        }
+    )
 }
 
 @Composable

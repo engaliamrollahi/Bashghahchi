@@ -27,13 +27,18 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,10 +57,13 @@ import com.example.data.catalog.ExerciseCatalog
 import com.example.data.model.AppLanguage
 import com.example.data.model.ExerciseItem
 import com.example.data.model.MuscleGroup
+import com.example.data.model.SettingsCategory
+import com.example.data.model.TtsAccent
 import com.example.data.preferences.AppSettingsState
 import com.example.ui.components.Beveled3DButton
 import com.example.ui.components.Beveled3DCard
 import com.example.ui.components.ExerciseMediaDialog
+import com.example.ui.components.SectionTopHeader
 import com.example.ui.components.exercisePhotoRes
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldAccent
@@ -67,12 +75,14 @@ import com.example.viewmodel.GymViewModel
 fun DatabaseScreen(
     vm: GymViewModel,
     settings: AppSettingsState,
-    aiState: AiResponseState
+    aiState: AiResponseState,
+    contentPaddingBottom: PaddingValues = PaddingValues(0.dp)
 ) {
     val isEn = settings.language == AppLanguage.EN
     var query by remember { mutableStateOf("") }
     var selectedMuscle by remember { mutableStateOf<MuscleGroup?>(null) }
     var mediaDialogExercise by remember { mutableStateOf<ExerciseItem?>(null) }
+    var showVoiceSettings by remember { mutableStateOf(false) }
 
     val filtered = remember(query, selectedMuscle) {
         ExerciseCatalog.exercises.filter { ex ->
@@ -88,9 +98,24 @@ fun DatabaseScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            end = 12.dp,
+            top = 10.dp,
+            bottom = contentPaddingBottom.calculateBottomPadding() + 20.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        item {
+            SectionTopHeader(
+                title = if (isEn) "Exercise Bank" else "بانک حرکات بدنسازی",
+                subtitle = if (isEn) "31+ moves with real photos, video & voice coach" else "۳۱+ حرکت با عکس واقعی، فیلم آموزشی و گوینده",
+                onBack = { vm.navigateBack() },
+                onOpenSettings = { vm.playTap(); showVoiceSettings = true },
+                settingsContentDesc = "تنظیمات صوتی بانک حرکات",
+                settingsTestTag = "database_settings_button"
+            )
+        }
         item {
             Beveled3DCard {
                 Text(
@@ -239,6 +264,59 @@ fun DatabaseScreen(
                 vm.soundEngine.speak(line, settings.ttsAccent, settings.ttsFemaleVoice, settings.ttsSpeed, settings.ttsPauseBetweenLines)
             },
             onDismiss = { mediaDialogExercise = null }
+        )
+    }
+
+    if (showVoiceSettings) {
+        AlertDialog(
+            onDismissRequest = { showVoiceSettings = false },
+            containerColor = Color(0xFF0B2545),
+            title = { Text(if (isEn) "Voice Coach Settings" else "تنظیمات اختصاصی گوینده حرکات", color = GoldAccent, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (isEn) "Enable voice tips (TTS)" else "فعال‌بودن گوینده صوتی", color = Color.White)
+                        Switch(checked = settings.ttsEnabled, onCheckedChange = { vm.setTtsConfig(enabled = it) })
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (settings.ttsFemaleVoice) (if (isEn) "Female voice" else "نوع صدا: خانم") else (if (isEn) "Male voice" else "نوع صدا: آقا"), color = Color.White)
+                        Switch(checked = settings.ttsFemaleVoice, onCheckedChange = { vm.setTtsConfig(female = it) })
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(TtsAccent.entries) { acc ->
+                            FilterChip(
+                                selected = settings.ttsAccent == acc,
+                                onClick = { vm.setTtsConfig(accent = acc) },
+                                label = { Text(if (isEn) acc.labelEn else acc.labelFa) }
+                            )
+                        }
+                    }
+                    Text(if (isEn) "Speed: ${"%.2f".format(settings.ttsSpeed)}x" else "سرعت گوینده: ${"%.2f".format(settings.ttsSpeed)}x", color = GoldAccent)
+                    Slider(
+                        value = settings.ttsSpeed,
+                        onValueChange = { vm.setTtsConfig(speed = it) },
+                        valueRange = 0.6f..1.75f,
+                        colors = SliderDefaults.colors(thumbColor = EmeraldSuccess, activeTrackColor = EmeraldSuccess)
+                    )
+                    Beveled3DButton(
+                        text = if (isEn) "Test Voice" else "تست صدا",
+                        containerColor = QuizBluePrimary,
+                        onClick = { vm.testTtsSample() }
+                    )
+                    Beveled3DButton(
+                        text = if (isEn) "More AI & Audio Settings" else "تنظیمات کامل هوش مصنوعی",
+                        containerColor = EmeraldSuccess,
+                        contentColor = Color(0xFF042212),
+                        onClick = {
+                            showVoiceSettings = false
+                            vm.openSettingsCategory(SettingsCategory.AI_TTS)
+                        }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showVoiceSettings = false }) { Text(if (isEn) "Done" else "بستن", color = GoldAccent, fontWeight = FontWeight.Bold) }
+            }
         )
     }
 }
