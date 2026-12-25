@@ -152,7 +152,7 @@ fun AboutScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "کدهای فعال نسخه ۱۰:\nnew  •  bashgah  •  gold100  •  coffee10  •  vipfit",
+                        "کدهای فعال نسخه ۱۱:\nnew  •  bashgah  •  gold100  •  coffee10  •  vipfit",
                         color = EmeraldSuccess,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -186,11 +186,11 @@ fun AboutScreen(
             title = { Text("سوالات متداول (FAQ)", color = GoldAccent, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "• چیدمان جدید نسخه ۱۰ چطور کار می‌کند؟ با الهام از طراحی ساده بدون تب، تمام نوارهای تب پایین و بالا حذف شده‌اند و همه بخش‌ها از صفحه اصلی مرتب قابل دسترسی هستند؛ بالای هر بخش نیز دکمه چرخ‌دنده (⚙) برای تنظیمات اختصاصی همان بخش قرار دارد.\n" +
+                    "• چه تغییری در نسخه ۱۱ اضافه شد؟ فایل README.md به گالری اسکرین‌شات بخش‌های اصلی (منوی یکپارچه، ورزش، تغذیه، مکمل و بانک حرکات) مجهز شد که خارج از پوشه APK نگهداری می‌شود تا حجم آپدیت تفاضلی افزایش پیدا نکند.\n" +
+                        "• چیدمان بدون تب چطور کار می‌کند؟ تمام نوارهای تب پایین و بالا حذف شده‌اند و همه بخش‌ها از صفحه اصلی مرتب قابل دسترسی هستند؛ بالای هر بخش نیز دکمه چرخ‌دنده (⚙) برای تنظیمات اختصاصی همان بخش قرار دارد.\n" +
                         "• خطای App Check در اسکن PDF چطور برطرف شده؟ سیستم App Check در محیط شبیه‌ساز از توکن دیباگ و روی گوشی‌های واقعی از تایید امنیتی reCAPTCHA Enterprise (با بازیابی خودکار پس از وصل VPN/اینترنت) استفاده می‌کند.\n" +
                         "• تفکیک خودکار PDF و عکس چطور کار می‌کند؟ هوش مصنوعی تاریخ برنامه، نام، سن، وزن و قد را استخراج کرده و هم‌زمان روزهای تمرین، وعده‌های غذایی و مکمل‌ها/داروها را هرکدام در بخش اختصاصی خود ذخیره می‌کند.\n" +
-                        "• کالری حرکات و غذاها از کجا محاسبه می‌شود؟ کالری‌سوزی حرکات طبق جدول علمی Compendium of Physical Activities (ضریب MET × وزن × مدت) و کالری غذاها طبق جدول USDA FoodData Central برآورد می‌شود.\n" +
-                        "• چرا شماره نسخه برنامه با اعداد طبیعی است؟ برای سادگی و خوانایی بیشتر، نسخه‌های برنامه با اعداد طبیعی (۸، ۹، ۱۰...) شماره‌گذاری می‌شوند.",
+                        "• چرا شماره نسخه برنامه با اعداد طبیعی است؟ برای سادگی و خوانایی بیشتر، نسخه‌های برنامه با اعداد طبیعی (۹، ۱۰، ۱۱...) شماره‌گذاری می‌شوند.",
                     color = Color.White,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -517,7 +517,7 @@ fun AboutScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.History, contentDescription = null, tint = GoldAccent)
                         Spacer(Modifier.width(8.dp))
-                        Text("تغییرات ۱۰گانه تا نسخه ۱۰ و پیش‌بینی نسخه بعد", color = GoldAccent, fontWeight = FontWeight.Bold)
+                        Text("تغییرات ۱۱گانه تا نسخه ۱۱ و پیش‌بینی نسخه بعد", color = GoldAccent, fontWeight = FontWeight.Bold)
                     }
                     Icon(if (expandChangelog) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null, tint = GoldAccent)
                 }
@@ -538,17 +538,17 @@ fun AboutScreen(
                                 modifier = Modifier.weight(1f),
                                 testTag = "ai_changelog_summary_button",
                                 onClick = {
-                                    vm.askAi("تغییرات نسخه ۱۰ اپلیکیشن باشگاه چی (حذف کامل نوار تب‌ها، منوی اصلی یکپارچه و مرتب، قرارگیری تنظیمات اختصاصی داخل هر بخش، حفظ تفکیک هوشمند PDF و عکس و پایداری App Check روی گوشی‌های واقعی) را در ۳ جمله انگیزشی خلاصه کن.")
+                                    vm.askAi("تغییرات نسخه ۱۱ اپلیکیشن باشگاه چی (افزودن گالری اسکرین‌شات بخش‌های اصلی در README بدون افزایش حجم APK، حفظ چیدمان یکپارچه بدون تب، تنظیمات اختصاصی داخل هر بخش و پایداری App Check روی گوشی‌های واقعی) را در ۳ جمله انگیزشی خلاصه کن.")
                                 }
                             )
                             Beveled3DButton(
-                                text = "پیش‌بینی نسخه ۱۱",
+                                text = "پیش‌بینی نسخه ۱۲",
                                 icon = Icons.Default.NewReleases,
                                 containerColor = SkyBluePrimary,
                                 modifier = Modifier.weight(1f),
                                 testTag = "ai_next_version_button",
                                 onClick = {
-                                    vm.askAi("بر اساس قابلیت‌های نسخه ۱۰ باشگاه چی، ۳ قابلیت هیجان‌انگیز برای نسخه ۱۱ آینده این اپ بدنسازی پیشنهاد بده.")
+                                    vm.askAi("بر اساس قابلیت‌های نسخه ۱۱ باشگاه چی، ۳ قابلیت هیجان‌انگیز برای نسخه ۱۲ آینده این اپ بدنسازی پیشنهاد بده.")
                                 }
                             )
                         }

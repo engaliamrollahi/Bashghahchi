@@ -229,6 +229,7 @@ fun SettingsScreen(
                         "${if (isEn) "Layout" else "چیدمان"}: ${if (isEn) "Single Hub (No Tabs)" else "منوی اصلی بدون تب"}  •  " +
                         "${if (isEn) "App Check" else "امنیت AI"}: ${getActiveAppCheckProviderLabel()}  •  " +
                         "${if (isEn) "Account" else "حساب"}: ${if (vm.isSignedIn) (if (isEn) "Google Cloud" else "گوگل متصل") else (if (isEn) "Offline Mode" else "آفلاین بدون ورود")}  •  " +
+                        "${if (isEn) "Docs" else "مستندات"}: ${if (isEn) "Illustrated README" else "README مصور"}  •  " +
                         "${if (isEn) "AI" else "موتور"}: ${if (settings.aiProvider == AiProvider.GEMINI) settings.geminiModelName else settings.openAiModelName}",
                     color = Color.White.copy(alpha = 0.9f),
                     style = MaterialTheme.typography.bodySmall
